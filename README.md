@@ -5,7 +5,7 @@
 臺大 × 華南 金融科技黑客松 2026 ・ 賽道：**AI for Trust & Safety**
 
 - 📄 一頁簡報：[docs/slide/TransferGuardian-slide.pdf](docs/slide/TransferGuardian-slide.pdf)
-- 🎬 Demo 影片：（待補）
+- 🎬 Demo 影片：https://youtu.be/AaVgDKkWv7w
 - 👥 團隊：第 20 隊「非電資程式萌新」
 
 ![一頁簡報預覽](docs/slide/slide-preview.png)
