@@ -6,7 +6,7 @@
 
 - 📄 一頁簡報：[docs/slide/TransferGuardian-slide.pdf](docs/slide/TransferGuardian-slide.pdf)
 - 🎬 Demo 影片：（待補）
-- 👥 團隊：NTU Hackathon Team
+- 👥 團隊：第 20 隊「非電資程式萌新」
 
 ![一頁簡報預覽](docs/slide/slide-preview.png)
 
