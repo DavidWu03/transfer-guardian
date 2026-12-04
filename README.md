@@ -4,6 +4,10 @@
 
 臺大 × 華南 金融科技黑客松 2026 ・ 賽道：**AI for Trust & Safety**
 
+📄 一頁簡報：[docs/slide/TransferGuardian-slide.pdf](docs/slide/TransferGuardian-slide.pdf)
+
+![一頁簡報預覽](docs/slide/slide-preview.png)
+
 ## 為什麼是「轉帳那一刻」
 
 詐騙最終都要落在一個動作：轉帳。訊息過濾擋不住所有話術，但轉帳前的幾秒鐘，是銀行唯一能同時看到「這個人收到什麼訊息」、「錢要轉去哪」、「這個人平常怎麼轉帳」的時刻。

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>轉帳守門員 TransferGuardian — 一頁簡報</title>
+<style>
+@page { size: 13.333in 7.5in; margin: 0; }
+:root{
+  --navy:#0f1c33; --ink:#18212f; --mute:#5b6880; --line:#d9e1ee; --soft:#f3f6fb; --brand:#1a56db;
+  --low:#16a34a; --medium:#d97706; --high:#ea580c; --critical:#dc2626;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1600px;height:900px}
+body{font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:#fff;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;overflow:hidden}
+.slide{width:1600px;height:900px;display:grid;grid-template-rows:118px 1fr 92px}
+
+/* header */
+header{background:var(--navy);color:#fff;display:flex;align-items:center;padding:0 44px;gap:28px}
+.logo{font-size:52px;line-height:1}
+.title h1{font-size:40px;letter-spacing:1px;font-weight:800}
+.title h1 span{font-size:24px;font-weight:600;color:#9fb3d6;margin-left:12px;letter-spacing:.5px}
+.title p{font-size:19px;color:#d5e0f5;margin-top:8px;white-space:nowrap}
+.title p b{color:#fff}
+.tags{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.tag{font-size:15px;white-space:nowrap;padding:5px 14px;border-radius:99px;background:#1f3560;color:#d6e4ff;font-weight:600}
+.tag.track{background:var(--brand);color:#fff}
+
+/* body */
+main{display:grid;grid-template-columns:400px 1fr 430px;gap:22px;padding:18px 44px 10px;min-height:0;overflow:hidden}
+.col{display:flex;flex-direction:column;gap:15px;min-height:0}
+h2{font-size:20px;font-weight:800;color:var(--brand);letter-spacing:1px;display:flex;align-items:center;gap:10px}
+h2 i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:inline-grid;place-items:center;font-size:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff}
+.stat{display:flex;gap:14px;align-items:baseline}
+.stat .num{font-size:40px;font-weight:800;color:var(--critical);line-height:1;white-space:nowrap}
+.stat .num small{font-size:20px;margin-left:2px}
+.stat .txt{font-size:17.5px;line-height:1.45}
+.src{font-size:12.5px;color:var(--mute);margin-top:4px}
+.insight{background:var(--navy);color:#fff;border-radius:14px;padding:16px 18px;font-size:19.5px;line-height:1.55}
+.insight b{color:#ffd166}
+
+/* architecture */
+.flow{display:grid;grid-template-columns:118px 24px 1fr 24px 150px;align-items:center;gap:0}
+.box{border-radius:12px;padding:12px 10px;text-align:center;font-size:16.5px;line-height:1.35;font-weight:700}
+.box small{display:block;font-weight:500;font-size:13.5px;color:var(--mute);margin-top:2px}
+.req{background:var(--soft);border:1px solid var(--line)}
+.coord{background:#e8efff;border:1px solid #bcd0ff}
+.arrow{text-align:center;color:#8a9ab5;font-size:22px;font-weight:700}
+.agents{display:grid;gap:10px}
+.agent{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:center;border:1px solid var(--line);border-left:5px solid var(--brand);border-radius:10px;padding:8px 10px;background:#fff}
+.agent .ic{font-size:22px;text-align:center}
+.agent b{font-size:17px}
+.agent span{display:block;font-size:14.5px;color:var(--mute);line-height:1.35}
+.judge{background:#fff7e6;border:1px solid #f5c26b}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.lv{border-radius:10px;padding:9px 8px;color:#fff;font-size:16px;font-weight:700;text-align:center;line-height:1.3}
+.lv small{display:block;font-weight:500;font-size:13px;opacity:.95}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.feat .card{padding:13px 15px}
+.feat b{font-size:17.5px;display:block;margin-bottom:3px}
+.feat p{font-size:15px;line-height:1.45;color:#34415a}
+
+/* results */
+table{width:100%;border-collapse:collapse;font-size:16.5px}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center}
+th{font-size:14px;color:var(--mute);font-weight:700}
+td:first-child,th:first-child{text-align:left}
+td.up{color:var(--low);font-weight:800;font-size:20px}
+.note{font-size:13px;color:var(--mute);line-height:1.45;margin-top:6px}
+ul.trust{list-style:none;display:grid;gap:10px}
+ul.trust li{font-size:16px;line-height:1.4;padding-left:24px;position:relative}
+ul.trust li::before{content:"✔";position:absolute;left:0;color:var(--low);font-weight:800}
+
+/* footer */
+footer{background:var(--soft);border-top:1px solid var(--line);display:grid;grid-template-columns:1.05fr 1.15fr 1.2fr .95fr;gap:22px;padding:12px 44px;align-items:center}
+footer div{font-size:13.5px;line-height:1.45}
+footer b{display:block;font-size:14px;color:var(--navy);margin-bottom:2px}
+footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-all}
+</style>
+</head>
+<body>
+<div class="slide">
+  <header>
+    <div class="logo">🛡</div>
+    <div class="title">
+      <h1>轉帳守門員<span>TransferGuardian</span></h1>
+      <p>按下「確認轉帳」的那一刻，<b>多個 AI agent 平行分析訊息、連結與交易行為</b>，白話說明為什麼危險，並分級介入</p>
+    </div>
+    <div class="tags">
+      <span class="tag track">賽道：AI for Trust &amp; Safety</span>
+      <span class="tag">臺大 × 華南 金融科技黑客松 2026</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- 問題 -->
+    <section class="col">
+      <h2><i>1</i>問題：錢一轉出就追不回</h2>
+      <div class="card">
+        <div class="stat"><span class="num">893<small>億</small></span><span class="txt">2025 年全台詐騙財損，受理 16.2 萬件；<b>假投資占 50.57%</b></span></div>
+        <p class="src">165 打詐儀錶板（今周刊 2026-01-06、TVBS 2026-01-14 引用）</p>
+      </div>
+      <div class="card">
+        <div class="stat"><span class="num">6.29<small>分</small></span><span class="txt">贓款進入虛幣交易所後，<b>平均 6.29 分鐘就轉走一半</b></span></div>
+        <p class="src">遠東銀行統計 2025-02～2026-06（聯合報 2026-07-20）</p>
+      </div>
+      <div class="card">
+        <div class="stat"><span class="num">60<small>歲+</small></span><span class="txt">60 歲以上被害人以<b>投資詐欺</b>為主；假檢警平均每案近 <b>200 萬</b></span></div>
+        <p class="src">內政部統計 2026 上半年；刑事局 2025 上半年假檢警分析</p>
+      </div>
+      <div class="insight">臨櫃匯款有行員「關懷提問」，<br>網銀與 App 轉帳卻沒有人在旁邊。<br><b>最有效的攔阻點：按下轉帳之前。</b></div>
+    </section>
+
+    <!-- 解法 -->
+    <section class="col">
+      <h2><i>2</i>解法：轉帳前的最後一道關</h2>
+      <div class="card">
+        <div class="flow">
+          <div class="box req">確認轉帳<small>交易先暫停</small></div>
+          <div class="arrow">→</div>
+          <div class="agents">
+            <div class="agent"><span class="ic">💬</span><div><b>內容 Agent・多模態 LLM</b><span>讀文字與截圖，辨識 11 類詐騙話術，引用原句當證據</span></div></div>
+            <div class="agent"><span class="ic">🔗</span><div><b>連結 Agent</b><span>仿冒網域、短網址、黑名單、新註冊網域（含截圖網址）</span></div></div>
+            <div class="agent"><span class="ic">🏦</span><div><b>帳戶與交易 Agent</b><span>警示帳戶、首次收款、金額偏離、交易所買幣、聯防回報</span></div></div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="box judge">裁決 Agent<small>確定性門檻決定處置<br>LLM 只寫白話說明</small></div>
+        </div>
+        <div class="levels">
+          <div class="lv" style="background:var(--low)">0–29 放行<small>正常轉帳無感通過</small></div>
+          <div class="lv" style="background:var(--medium)">30–59 關懷提問<small>答案無警訊才能繼續</small></div>
+          <div class="lv" style="background:var(--high)">60–79 冷靜期<small>延後 30 分鐘生效</small></div>
+          <div class="lv" style="background:var(--critical)">80+ 暫停＋通知<small>信任聯絡人／165</small></div>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="card"><b>🗣 數位版臨櫃關懷提問</b><p>依詐騙類型問 3 題，由程式判讀；<strong>回答只能提高風險</strong>，防詐團教被害人怎麼答。</p></div>
+        <div class="card"><b>🤝 金融聯防（模擬）</b><p>回報可疑帳戶，下一位轉給同帳戶的人就會看到警示，專治小額大量的網購詐騙。</p></div>
+        <div class="card"><b>🧠 對應詐騙心理</b><p>急迫→冷靜期；要你保密→通知家人；冒充權威→附原句證據；保證獲利→針對性提問</p></div>
+        <div class="card"><b>📷 只有截圖也能判斷</b><p>多模態 LLM 讀圖並轉錄文字，再交給規則與連結 agent 交叉檢查</p></div>
+      </div>
+    </section>
+
+    <!-- 成效與信任 -->
+    <section class="col">
+      <h2><i>3</i>成效與可信度</h2>
+      <div class="card">
+        <table>
+          <tr><th>自建合成評估</th><th>純規則</th><th>LLM＋規則</th></tr>
+          <tr><td>困難集詐騙<br>被強力介入</td><td>3 / 8</td><td class="up">7 / 8</td></tr>
+          <tr><td>正常案例被打擾</td><td>0 / 28</td><td class="up">0 / 28</td></tr>
+          <tr><td>「只有截圖」情境</td><td>42 分<br><small>讀不到圖</small></td><td class="up">75 分<br><small style="font-weight:500">冷靜期</small></td></tr>
+        </table>
+        <p class="note">困難集＝改寫過的詐騙話術＋含嚇人字眼的正常訊息。資料為團隊自建的合成案例，<b>不代表真實世界準確率</b>。LLM：AWS Bedrock Claude Sonnet 5.5。</p>
+      </div>
+      <div class="card">
+        <ul class="trust">
+          <li><b>LLM 不能放行或攔阻</b>，只負責說明；處置由確定性門檻決定</li>
+          <li>每個結論附證據，LLM 引用的話術必須能在原文找到</li>
+          <li>單一 agent 失敗不會讓守門員失效；全程寫入稽核紀錄</li>
+          <li>165 統計件數與財損前五名的詐騙類型，都有對應規則與關懷提問</li>
+          <li>沒有 LLM 時退回純規則模式，仍可完整運作</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div><b>技術</b>AWS Bedrock（Claude Sonnet 5.5，多模態）・Node.js 零依賴伺服器・規則＋LLM 混合・合成資料評估</div>
+    <div><b>誠實的限制</b>交付金融卡、面交現金、在釣魚頁輸入卡號不經過轉帳；警示帳戶、黑名單、交易所清單為模擬資料</div>
+    <div><b>下一步</b>串接警示帳戶與 165 通報、多日分批匯款偵測、裝置與登入異常訊號（防盜用）、延伸到 ATM 與臨櫃</div>
+    <div><b>GitHub</b><span class="gh">github.com/DavidWu03/<br>transfer-guardian</span></div>
+  </footer>
+</div>
+</body>
+</html>
