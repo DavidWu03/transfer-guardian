@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>轉帳守門員 TransferGuardian</title>
+<style>
+:root{
+  --bg:#eef2f8; --card:#fff; --ink:#18212f; --mute:#5d6b82; --line:#dbe2ee; --brand:#1a56db;
+  --low:#16a34a; --medium:#d97706; --high:#ea580c; --critical:#dc2626;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:14px 24px;background:#0f1c33;color:#fff}
+header h1{margin:0;font-size:20px;letter-spacing:.5px}
+header .sub{color:#a9b8d4;font-size:13px}
+header .llm{margin-left:auto;font-size:12px;padding:3px 10px;border-radius:99px;background:#1d3156;color:#cfe0ff}
+.bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line);align-items:center}
+.bar .lab{color:var(--mute);font-size:13px;margin-right:4px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 14px;cursor:pointer;font:inherit;font-size:13px}
+.chip:hover{border-color:var(--brand)}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.chip .b{font-size:11px;margin-left:6px;padding:0 6px;border-radius:99px}
+.chip .b.scam{background:#fee2e2;color:#b91c1c}.chip .b.legit{background:#dcfce7;color:#15803d}
+.chip.on .b{background:rgba(255,255,255,.25);color:#fff}
+main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;padding:20px 24px;align-items:start}
+@media(max-width:1180px){main{grid-template-columns:1fr 1fr}.panel{grid-column:1/-1}}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+.cap{font-size:12px;color:var(--mute);margin:0 0 6px 4px;font-weight:600;letter-spacing:.5px}
+.phone{background:#fff;border:8px solid #1c2740;border-radius:34px;height:640px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.phone .top{padding:12px 16px;font-weight:700;font-size:14px;border-bottom:1px solid var(--line)}
+.line .top{background:#06c755;color:#fff}.bank .top{background:var(--brand);color:#fff}
+.chat{flex:1;overflow:auto;padding:14px;background:#cfe0f1}
+.bubble{background:#fff;border-radius:4px 16px 16px 16px;padding:10px 12px;max-width:92%;box-shadow:0 1px 2px rgba(0,0,0,.08);white-space:pre-wrap;word-break:break-word;font-size:14px}
+.who{font-size:12px;color:#44566f;margin:0 0 4px 4px}
+.shot{margin-top:8px;max-width:92%;border-radius:10px;border:1px solid #fff}
+.upl{padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);background:#fff}
+.upl label{color:var(--brand);cursor:pointer;font-weight:600}
+.upl input{display:none}
+.form{padding:16px;overflow:auto;flex:1}
+.form label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px}
+.form input,.form select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.form .static{padding:9px 10px;background:#f4f6fb;border-radius:8px;font-size:13px}
+.go{margin-top:18px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.5;cursor:default}
+.overlay{position:absolute;inset:0;background:#fff;padding:18px;display:flex;flex-direction:column;gap:10px;overflow:auto;animation:up .3s ease}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.ov-head{font-weight:700;font-size:13px;color:#fff;margin:-18px -18px 6px;padding:12px 18px}
+.lvl-low .ov-head{background:var(--low)}.lvl-medium .ov-head{background:var(--medium)}
+.lvl-high .ov-head{background:var(--high)}.lvl-critical .ov-head{background:var(--critical)}
+.overlay h3{margin:4px 0 0;font-size:19px;line-height:1.35}
+.overlay p{margin:0;color:#34415a}
+.amt{background:#f4f6fb;border-radius:10px;padding:8px 12px;font-size:13px}
+.qs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.qs label{display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer}
+.btns{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.btn{padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.dng{background:var(--critical);border-color:var(--critical);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:12px;color:var(--mute)}
+.done{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:10px 12px;border-radius:10px;font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;min-height:640px}
+.panel h2{margin:0 0 4px;font-size:17px}
+.panel .hint{color:var(--mute);font-size:13px;margin:0 0 14px}
+.flow{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute);margin-bottom:12px;flex-wrap:wrap}
+.flow b{background:#eef2f8;padding:2px 10px;border-radius:99px;color:var(--ink)}
+.agents{display:grid;gap:10px}
+.agent{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.agent-h{display:flex;gap:8px;align-items:center}
+.agent-h .tag{font-size:11px;color:var(--mute);background:#f1f5f9;padding:1px 8px;border-radius:99px}
+.agent-h .score{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
+.dot{width:9px;height:9px;border-radius:50%;background:#cbd5e1}
+.agent.run .dot{background:var(--brand);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.meter{height:6px;background:#eef2f8;border-radius:99px;margin:8px 0 6px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;border-radius:99px;transition:width .6s ease}
+.sum{margin:0;font-size:13px;color:#34415a}
+.finds{margin:6px 0 0;padding:0;list-style:none;font-size:12.5px;display:grid;gap:3px}
+.finds li{display:flex;gap:6px}
+.finds .sv{flex:none;width:6px;border-radius:3px;background:#f59e0b}
+.finds .sv.danger{background:var(--critical)}
+.finds .sv.info{background:#94a3b8}
+.judge{margin-top:12px;border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.judge .row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.judge .big{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.pill{padding:2px 12px;border-radius:99px;color:#fff;font-weight:700;font-size:13px}
+.scale{position:relative;height:10px;border-radius:99px;margin:12px 0 4px;background:linear-gradient(90deg,var(--low) 0 30%,var(--medium) 30% 60%,var(--high) 60% 80%,var(--critical) 80% 100%)}
+.scale i{position:absolute;top:-4px;width:4px;height:18px;background:#111;border-radius:2px;transition:left .6s ease}
+.scale-l{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.ev{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px}
+.ev li{display:flex;gap:6px;align-items:baseline}
+.ev .ag{flex:none;font-size:11px;background:#eef2f8;border-radius:99px;padding:0 8px}
+.meta{margin-top:10px;font-size:12px;color:var(--mute)}
+.empty{color:var(--mute);border:2px dashed var(--line);border-radius:14px;padding:40px 20px;text-align:center}
+.care{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.care-t{margin:0;font-size:12px;font-weight:700;color:var(--mute)}
+.cq{display:grid;gap:6px;font-size:14px}
+.yn{display:flex;gap:6px}
+.seg{flex:1;padding:7px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;cursor:pointer}
+.seg.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.esc{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:8px 12px;font-size:13px}
+.reset{margin-left:auto;font-size:12px;color:var(--mute);background:none;border:0;cursor:pointer;text-decoration:underline}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f1c33;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s;max-width:90vw}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡 轉帳守門員 <span class="sub">TransferGuardian ・ 轉帳前的最後一道關</span></h1>
+  <span class="sub">多模態、多代理詐騙分析</span>
+  <span class="llm" id="llm">載入中…</span>
+</header>
+
+<div class="bar"><span class="lab">示範情境：</span><span id="chips"></span><button class="reset" id="reset" title="清空金融聯防回報">重置示範資料</button></div>
+
+<main>
+  <section>
+    <p class="cap">① 使用者收到的訊息</p>
+    <div class="phone line">
+      <div class="top" id="chTitle">LINE</div>
+      <div class="chat"><p class="who" id="who"></p><div class="bubble" id="bubble"></div><img class="shot" id="shot" hidden alt="使用者上傳的截圖"></div>
+      <div class="upl"><label>＋ 附上訊息截圖（選填）<input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label>
+        <span id="fileNote"> 多模態分析需啟用 LLM</span></div>
+    </div>
+  </section>
+
+  <section>
+    <p class="cap">② 示範銀行 App ・ 轉帳</p>
+    <div class="phone bank" id="bank">
+      <div class="top">轉帳</div>
+      <div class="form">
+        <label>轉出帳戶</label><div class="static" id="from"></div>
+        <label>收款銀行代碼</label><input id="bankCode">
+        <label>收款帳號</label><input id="acct">
+        <label>收款戶名</label><input id="payee">
+        <label>轉帳金額（NT$）</label><input id="amount" type="number" min="1">
+        <label>附言</label><input id="note">
+        <button class="go" id="go">確認轉帳</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel"></section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => 'NT$' + Number(n).toLocaleString('en-US');
+const COLOR = { low: 'var(--low)', medium: 'var(--medium)', high: 'var(--high)', critical: 'var(--critical)' };
+const LEVEL = { low: '低風險', medium: '中風險', high: '高風險', critical: '極高風險' };
+const TAGS = { content: '多模態 LLM + 規則', url: '規則 + 網域查詢（模擬）', account: '規則 + 客戶行為（模擬）' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const colorOf = (s) => (s >= 80 ? COLOR.critical : s >= 60 ? COLOR.high : s >= 30 ? COLOR.medium : COLOR.low);
+
+let DATA, cur, shot = null, busy = false;
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+
+async function init() {
+  DATA = await (await fetch('/api/scenarios')).json();
+  $('#llm').textContent = DATA.llm === 'none' ? 'LLM：未連線（純規則模式）' : `LLM：${DATA.llm}`;
+  if (DATA.llm !== 'none') $('#fileNote').textContent = ' 已啟用多模態 LLM，可直接讀取截圖';
+  $('#chips').innerHTML = DATA.scenarios.map((s) =>
+    `<button class="chip" data-id="${s.id}">${esc(s.title)}<span class="b ${s.badge}">${s.badge === 'scam' ? '詐騙' : '正常'}</span></button>`).join(' ');
+  $('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) load(b.dataset.id); });
+  $('#file').addEventListener('change', onFile);
+  $('#go').addEventListener('click', run);
+  $('#reset').addEventListener('click', async () => { await api('/api/reset', {}); toast('已清空金融聯防回報'); });
+  load(DATA.scenarios[0].id);
+}
+
+function load(id) {
+  if (busy) return;
+  cur = DATA.scenarios.find((s) => s.id === id);
+  shot = null; $('#shot').hidden = true; $('#file').value = '';
+  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.id === id));
+  const cu = DATA.customers[cur.customerId];
+  $('#chTitle').textContent = cur.channel;
+  $('#who').textContent = `傳給 ${cu.name}`;
+  $('#bubble').textContent = cur.message.text;
+  $('#bubble').hidden = !cur.message.text;
+  if (cur.message.imageUrl) {
+    // 情境內建截圖：轉成 data URL，和使用者自行上傳走同一條路徑
+    fetch(cur.message.imageUrl).then((r) => r.blob()).then((b) => {
+      const fr = new FileReader();
+      fr.onload = () => { if (cur.id === id) { shot = fr.result; $('#shot').src = shot; $('#shot').hidden = false; } };
+      fr.readAsDataURL(b);
+    });
+  }
+  $('#from').textContent = `${cu.name} ・ 活存帳戶 ・ ${cu.age} 歲`;
+  $('#bankCode').value = cur.transfer.payeeBank || '';
+  $('#acct').value = cur.transfer.payeeAccount;
+  $('#payee').value = cur.transfer.payeeName;
+  $('#amount').value = cur.transfer.amount;
+  $('#note').value = cur.transfer.note || '';
+  $('#go').disabled = false;
+  document.querySelector('#bank .overlay')?.remove();
+  $('#panel').innerHTML = `<h2>守門員・分析過程</h2><p class="hint">按下「確認轉帳」，守門員會在送出前攔下這筆交易，交給三位專家 agent 平行分析。</p>
+    <div class="empty">等待轉帳請求…</div>`;
+}
+
+function onFile(e) {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 4 * 1024 * 1024) { toast('圖片請小於 4MB'); e.target.value = ''; return; }
+  const r = new FileReader();
+  r.onload = () => { shot = r.result; $('#shot').src = shot; $('#shot').hidden = false; };
+  r.readAsDataURL(f);
+}
+
+function agentCard(id, name) {
+  return `<div class="agent run" id="ag-${id}"><div class="agent-h"><span class="dot"></span><b>${name}</b><span class="tag">${TAGS[id]}</span><span class="score">…</span></div>
+    <div class="meter"><i></i></div><p class="sum">分析中…</p><ul class="finds"></ul></div>`;
+}
+
+function fillAgent(a) {
+  const el = $('#ag-' + a.agent); if (!el) return;
+  el.classList.remove('run');
+  $('.dot', el).style.background = colorOf(a.score);
+  $('.score', el).textContent = a.score; $('.score', el).style.color = colorOf(a.score);
+  const m = $('.meter i', el); m.style.background = colorOf(a.score); requestAnimationFrame(() => (m.style.width = a.score + '%'));
+  $('.sum', el).textContent = a.summary;
+  $('.tag', el).textContent = `${TAGS[a.agent]} ・ ${a.source}`;
+  $('.finds', el).innerHTML = (a.findings || []).slice(0, 6).map((f) =>
+    `<li><span class="sv ${f.severity}"></span><span><b>${esc(f.label)}</b> ${esc(f.detail)}</span></li>`).join('');
+}
+
+async function run() {
+  if (busy) return; busy = true; $('#go').disabled = true;
+  const input = {
+    customerId: cur.customerId, hour: cur.hour,
+    message: { text: cur.message.text, imageDataUrl: shot || undefined },
+    transfer: { payeeBank: $('#bankCode').value, payeeAccount: $('#acct').value.trim(), payeeName: $('#payee').value.trim(), amount: Number($('#amount').value), note: $('#note').value },
+  };
+  $('#panel').innerHTML = `<h2>守門員・分析過程</h2><p class="hint">交易已暫停，正在分析…</p>
+    <div class="flow"><b>轉帳請求</b>→<b>協調 Agent</b>→<b>3 位專家（平行）</b>→<b>裁決 Agent</b>→<b>處置</b></div>
+    <div class="agents">${agentCard('content', '內容分析 Agent')}${agentCard('url', '連結分析 Agent')}${agentCard('account', '帳戶與交易 Agent')}</div><div id="jz"></div>`;
+  let r;
+  try {
+    const res = await fetch('/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+    r = await res.json(); if (r.error) throw new Error(r.error);
+  } catch (e) {
+    $('#panel').insertAdjacentHTML('beforeend', `<p class="note">分析失敗：${esc(e.message)}</p>`);
+    busy = false; $('#go').disabled = false; return;
+  }
+  for (const k of ['content', 'url', 'account']) { await sleep(450); fillAgent(r[k]); }
+  await sleep(500);
+  const j = r.judge;
+  $('#jz').innerHTML = `<div class="judge" style="border-color:${COLOR[j.level]}">
+    <div class="row"><span class="big" style="color:${COLOR[j.level]}">${j.score}</span><span class="pill" style="background:${COLOR[j.level]}">${LEVEL[j.level]}</span><b>${esc(j.actionLabel)}</b></div>
+    <div class="scale"><i style="left:0"></i></div><div class="scale-l"><span>0 放行</span><span>30 二次確認</span><span>60 冷靜期</span><span>80 暫停＋通知</span></div>
+    <ul class="ev">${j.evidence.slice(0, 7).map((e) => `<li><span class="ag">${esc(e.agentName.replace(' Agent', ''))}</span><span><b>${esc(e.label)}</b> ${esc(e.detail)}</span></li>`).join('') || '<li>沒有發現風險證據。</li>'}</ul>
+    <p class="meta">處置由確定性門檻決定，LLM 只負責撰寫說明，不能放行或攔阻交易。總耗時 ${r.totalMs} ms ・ 已寫入稽核紀錄。</p></div>`;
+  requestAnimationFrame(() => ($('.scale i').style.left = `calc(${j.score}% - 2px)`));
+  $('#panel .hint').textContent = '分析完成。處置已顯示在左側示範銀行 App。';
+  await sleep(600);
+  overlay(j, input, r.id);
+}
+
+const api = async (path, body) => (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+function post(d) { api('/api/decision', d).catch(() => {}); }
+
+function logCare(from, r, note) {
+  $('#jz')?.insertAdjacentHTML('beforeend', `<div class="judge" style="border-color:${COLOR[r.level]};margin-top:8px">
+    <div class="row"><b>數位關懷提問</b><span>${from} → <b style="color:${COLOR[r.level]}">${r.score}</b></span><span class="pill" style="background:${COLOR[r.level]}">${LEVEL[r.level]}</span></div>
+    <p class="sum" style="margin-top:6px">${esc(note)}</p>
+    <ul class="ev">${(r.risky || []).map((q) => `<li><span class="ag">警訊</span><span>${esc(q)}</span></li>`).join('')}</ul>
+    <p class="meta">回答只能提高風險、不能降低：詐騙集團常事先教被害人怎麼回答。</p></div>`);
+}
+
+function overlay(j, input, id) {
+  document.querySelector('#bank .overlay')?.remove();
+  const cu = DATA.customers[input.customerId];
+  const t = input.transfer;
+  const box = document.createElement('div');
+  box.className = `overlay lvl-${j.level}`;
+  const care = !j.careDone && j.care?.length
+    ? `<div class="care"><p class="care-t">關懷提問（就像臨櫃行員會問您的）</p>${j.care.map((c) =>
+        `<div class="cq" data-id="${esc(c.id)}"><span>${esc(c.q)}</span><span class="yn"><button class="seg" data-v="yes">是</button><button class="seg" data-v="no">否</button></span></div>`).join('')}</div>`
+    : '';
+  const fam = `通知信任聯絡人（${esc(cu.family.name)}）`;
+  const report = '<button class="btn" data-a="report">回報可疑帳戶（金融聯防）</button>';
+  let btns;
+  if (j.action === 'allow') btns = '<button class="btn pri" data-a="ok">確認轉帳</button>';
+  else if (j.action === 'confirm') btns = `<button class="btn pri" data-a="ok" ${j.unlocked ? '' : 'disabled'}>繼續轉帳</button><button class="btn" data-a="cancel">取消轉帳</button>`;
+  else if (j.action === 'delay') btns = `<button class="btn pri" data-a="cool">進入 30 分鐘冷靜期</button><button class="btn" data-a="family">${fam}</button>${report}<button class="btn" data-a="cancel">取消轉帳</button>`;
+  else btns = `<button class="btn dng" data-a="family">${fam}</button><button class="btn" data-a="165">撥打 165 反詐騙專線</button><button class="btn" data-a="human">轉接人工客服</button>${report}<button class="btn" data-a="cancel">取消轉帳</button>`;
+  box.innerHTML = `<div class="ov-head">🛡 轉帳守門員 ・ ${LEVEL[j.level]} ・ ${j.score} 分</div>
+    <h3>${esc(j.headline)}</h3><p>${esc(j.explanation)}</p>
+    ${j.careNote ? `<div class="esc">${esc(j.careNote)}</div>` : ''}
+    <div class="amt">${money(t.amount)} → ${esc(t.payeeName)}（${esc(t.payeeAccount)}）</div>
+    ${care}${j.action === 'confirm' && !j.unlocked && care ? '<p class="note">請先回答上面的關懷提問。</p>' : ''}
+    <div class="btns">${btns}</div><div id="res"></div>`;
+  $('#bank').appendChild(box);
+
+  const ans = {};
+  const say = (msg) => { $('#res', box).innerHTML = `<div class="done">${esc(msg)}</div>`; toast(msg); };
+
+  async function submitCare() {
+    box.querySelectorAll('.seg').forEach((s) => (s.disabled = true));
+    const r = await api('/api/care', { id, answers: ans }).catch((e) => ({ error: e.message }));
+    if (r.error) { toast(r.error); return; }
+    const raised = r.score > j.score;
+    const note = raised
+      ? `依您的回答（${r.risky.length} 項警訊），風險由 ${j.score} 提高為 ${r.score} 分。`
+      : r.unlocked ? '回答中沒有發現警訊，可以繼續轉帳。' : '回答沒有新增警訊；為了安全，處置維持不變。';
+    logCare(j.score, r, note);
+    overlay({ ...j, ...r, careDone: true, careNote: note, headline: raised ? '您的回答顯示，這很可能是詐騙' : j.headline }, input, id);
+  }
+
+  box.addEventListener('click', async (e) => {
+    const seg = e.target.closest('.seg');
+    if (seg) {
+      const row = seg.closest('.cq');
+      ans[row.dataset.id] = seg.dataset.v;
+      row.querySelectorAll('.seg').forEach((s) => s.classList.toggle('on', s === seg));
+      if (Object.keys(ans).length === j.care.length) await submitCare();
+      return;
+    }
+    const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+    const a = b.dataset.a;
+    post({ id, customerId: input.customerId, risk: j.score, action: j.action, userChoice: a });
+    if (a === 'report') {
+      const r = await api('/api/report', { id }).catch(() => ({}));
+      b.disabled = true;
+      return toast(r.ok ? `已回報帳戶 ${r.account}。之後轉給這個帳戶的交易會被加重判斷（模擬金融聯防）。` : '回報失敗');
+    }
+    const msgs = {
+      ok: '已送出轉帳（示範：未真實扣款）', cancel: '已取消轉帳，資金安全。',
+      cool: '已進入 30 分鐘冷靜期，交易暫不生效，屆時會再次提醒您確認。',
+      family: `已（模擬）通知信任聯絡人 ${cu.family.name}：「您的家人正準備轉帳 ${money(t.amount)}，疑似詐騙，請立即關心。」`,
+      '165': '示範：此處會撥打 165 反詐騙專線。', human: '示範：已轉接銀行人工客服進行安全查證。',
+    };
+    say(msgs[a]);
+    box.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    busy = false; $('#go').disabled = false;
+    setTimeout(() => box.remove(), 2600);
+  });
+}
+
+init();
+</script>
+</body>
+</html>

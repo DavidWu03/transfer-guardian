@@ -1,0 +1,22 @@
+{
+  "name": "transfer-guardian",
+  "version": "0.1.0",
+  "description": "轉帳守門員：轉帳前最後一道關，多模態、多代理詐騙分析 (NTU x Hua Nan FinTech Hackathon 2026, Trust & Safety)",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "check": "node --env-file-if-exists=.env scripts/llm-check.js",
+    "models": "node --env-file-if-exists=.env scripts/bedrock-models.js",
+    "creds": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/paste-aws-creds.ps1",
+    "eval": "node eval/run.js",
+    "eval:llm": "node --env-file-if-exists=.env eval/run.js --llm"
+  },
+  "optionalDependencies": {
+    "@aws-sdk/client-bedrock": "^3.1184.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.700.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
