@@ -62,7 +62,7 @@ export const OFFICIAL_DOMAINS = [
 
 // 品牌關鍵字：網域含這些字，但不是官方網域 → 疑似冒用
 export const BRAND_KEYWORDS = [
-  'hncb', 'huanan', 'hua-nan', 'line', '165', 'post', 'esun', 'cathay',
+  'hncb', 'huanan', 'line', '165', 'post', 'esun', 'cathay',
   'ctbc', 'taishin', 'fubon', 'momo', 'shopee', 'gov',
 ];
 

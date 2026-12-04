@@ -5,6 +5,8 @@
 // LLM 只負責「語意判斷與白話說明」；是否放行／攔阻一律由確定性程式碼決定。
 
 const FORCE = (process.env.LLM_PROVIDER || '').toLowerCase();
+// 每次 LLM 呼叫的逾時；逾時就丟出錯誤，由各 agent 退回規則判斷，Demo 不會卡住
+const TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 15000;
 
 export function provider() {
   if (FORCE === 'none') return null;
@@ -44,6 +46,7 @@ async function viaAnthropic({ system, user, image }) {
       system,
       messages: [{ role: 'user', content }],
     }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const json = await res.json();
@@ -68,6 +71,7 @@ async function viaBedrock({ system, user, image }) {
       // 新一代 Claude 模型已不接受 temperature 參數，只設定輸出上限
       inferenceConfig: { maxTokens: 1200 },
     }),
+    { abortSignal: AbortSignal.timeout(TIMEOUT_MS) },
   );
   return out.output.message.content.map((b) => b.text || '').join('');
 }

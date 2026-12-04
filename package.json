@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
+    "test": "node eval/regression.js",
     "check": "node --env-file-if-exists=.env scripts/llm-check.js",
     "models": "node --env-file-if-exists=.env scripts/bedrock-models.js",
     "creds": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/paste-aws-creds.ps1",
@@ -16,7 +17,7 @@
     "@aws-sdk/client-bedrock-runtime": "^3.700.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.9"
   },
   "license": "MIT"
 }

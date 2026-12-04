@@ -2,6 +2,11 @@ import { CUSTOMERS, WARNING_ACCOUNTS, REPORTED_ACCOUNTS, EXCHANGE_ACCOUNTS } fro
 
 const fmt = (n) => `NT$${Number(n).toLocaleString('en-US')}`;
 
+// 帳號正規化：只留數字，避免加空格、少連字號、把銀行代碼分開填就繞過名單
+export const normAcct = (s) => String(s || '').replace(/\D/g, '');
+const inSet = (set, keys) => [...set].some((a) => keys.includes(normAcct(a)));
+const findIn = (obj, keys) => Object.entries(obj).find(([a]) => keys.includes(normAcct(a)))?.[1];
+
 export async function accountAgent(input) {
   const t = input.transfer || {};
   const c = CUSTOMERS[input.customerId];
@@ -14,13 +19,17 @@ export async function accountAgent(input) {
   }
 
   const amount = Number(t.amount) || 0;
-  const warningAccount = WARNING_ACCOUNTS.has(t.payeeAccount);
+  // 同時比對「帳號本身」與「銀行代碼＋帳號」兩種寫法
+  const acct = normAcct(t.payeeAccount);
+  const bank = normAcct(t.payeeBank);
+  const keys = [acct, bank && !acct.startsWith(bank) ? bank + acct : acct].filter(Boolean);
+  const warningAccount = inSet(WARNING_ACCOUNTS, keys);
   if (warningAccount) {
     add(70, '收款帳戶為警示帳戶', `${t.payeeAccount} 在（模擬）警示帳戶清單中`, 'danger');
-  } else if (REPORTED_ACCOUNTS.has(t.payeeAccount)) {
+  } else if (inSet(REPORTED_ACCOUNTS, keys)) {
     add(45, '其他客戶已回報此帳戶可疑', '金融聯防回報，待查證（模擬）', 'danger');
   }
-  const known = c.knownPayees.some((p) => p.account === t.payeeAccount);
+  const known = c.knownPayees.some((p) => keys.includes(normAcct(p.account)));
   if (!known) add(20, '首次轉帳的收款對象', `${t.payeeName || t.payeeAccount} 不在常用／約定帳戶中`);
   else findings.push({ label: '常用收款對象', detail: `${t.payeeName || t.payeeAccount} 在往來名單中`, severity: 'info' });
 
@@ -31,7 +40,7 @@ export async function accountAgent(input) {
   if (amount >= 100000) add(10, '大額轉帳', fmt(amount));
 
   // 收款方是虛擬資產交易所：買幣本身合法，所以只在「首次／大額／高齡」時加權，避免誤傷一般投資人
-  const exchange = EXCHANGE_ACCOUNTS[t.payeeAccount];
+  const exchange = findIn(EXCHANGE_ACCOUNTS, keys);
   if (exchange) {
     const why = [];
     let pts = 10;
@@ -39,6 +48,11 @@ export async function accountAgent(input) {
     if (amount >= 50000 || ratio >= 4) { pts += 10; why.push('金額偏高'); }
     if (c.age >= 65) { pts += 10; why.push('高齡客戶'); }
     add(pts, '收款方為虛擬資產交易所', `${exchange}${why.length ? `（${why.join('、')}）` : ''}；贓款轉成虛擬資產後極難追回`, why.length >= 2 ? 'danger' : 'warn');
+  }
+
+  // ATM 通路：假客服、解除分期等詐騙最常引導被害人到 ATM 操作；轉給非約定帳戶時加權
+  if (input.channel === 'atm' && !known) {
+    add(10, '在 ATM 轉給非約定帳戶', 'ATM 是詐團最常電話指示被害人操作的通路');
   }
 
   const hour = Number.isFinite(input.hour) ? input.hour : new Date().getHours();

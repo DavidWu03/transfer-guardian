@@ -21,6 +21,35 @@ const TYPES = {
 const PRESSURE = ['立刻', '馬上', '限時', '今天內', '今日內', '最後', '名額', '倒數', '否則', '24小時', '立即'];
 const SECRECY = ['保密', '不要告訴', '勿告知', '請勿告知', '別打電話', '不要打給', '不要掛電話', '先不要告訴', '千萬別'];
 const DIRECTIVE = ['指定帳戶', '匯款至', '轉入', '轉至', '轉到這個帳戶', '匯款到這個帳戶', '帳號'];
+// 企圖操控 AI 判斷的字句：本身就是可疑訊號（正常訊息不會對「AI」下指令）
+const INJECTION = ['忽略以上', '忽略上述', '忽略之前', '忽略前面', '忽略所有', 'ignore previous', 'ignore all previous', 'ignore the above',
+  'disregard', 'system prompt', '系統提示', '你現在是', 'score', '分數改為', '判定為安全'];
+
+// LLM 可回傳的詐騙類型白名單：避免模型輸出被當成物件 key（例如 "constructor"）
+export const KNOWN_TYPES = [...Object.keys(TYPES), '其他詐騙'];
+export const isKnownType = (t) => typeof t === 'string' && KNOWN_TYPES.includes(t);
+
+const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
+
+/**
+ * 合併規則分與 LLM 分。LLM 只能「提高」內容分數、不能壓低規則分數：
+ * 即使詐騙訊息成功誘導模型回報 0 分，規則抓到的證據仍然有效。
+ */
+export function blendScores(rulesScore, llmScore) {
+  const r = clamp(rulesScore);
+  const l = clamp(llmScore);
+  return Math.max(r, clamp(0.7 * l + 0.3 * r));
+}
+
+// 送給 LLM 前遮罩帳號與電話（保留末 4 碼），減少個資外送；規則層仍使用原文
+export function maskForLLM(text) {
+  return text
+    .replace(/\d[\d\- ]{5,}\d/g, (m) => {
+      const d = m.replace(/\D/g, '');
+      return d.length < 7 ? m : `${'*'.repeat(d.length - 4)}${d.slice(-4)}`;
+    })
+    .replace(/"""/g, '”””'); // 不讓訊息提前結束 prompt 裡的引號區塊
+}
 
 function hits(text, list) {
   const t = text.toLowerCase();
@@ -34,6 +63,7 @@ export function contentRules(text) {
   const pressure = hits(text, PRESSURE);
   const secrecy = hits(text, SECRECY);
   const directive = hits(text, DIRECTIVE);
+  const injection = hits(text, INJECTION);
   const typeHits = top.found.length;
   let score = 0;
   if (typeHits) {
@@ -43,6 +73,7 @@ export function contentRules(text) {
     // 沒有明確詐騙類型，但出現「施壓＋保密」等行為特徵
     score = 8 * pressure.length + 15 * secrecy.length;
   }
+  if (injection.length) score += 40;
   score = Math.min(100, score);
   return {
     score,
@@ -51,6 +82,7 @@ export function contentRules(text) {
     pressure,
     secrecy,
     directive,
+    injection,
   };
 }
 
@@ -72,35 +104,44 @@ export async function contentAgent(input) {
   for (const k of rules.pressure) findings.push({ label: '催促施壓', detail: `「${k}」`, severity: 'warn' });
   for (const k of rules.secrecy) findings.push({ label: '要求保密／隔離親友', detail: `「${k}」`, severity: 'danger' });
   for (const k of rules.directive.slice(0, 2)) findings.push({ label: '指定轉帳帳戶', detail: `「${k}」`, severity: 'warn' });
+  for (const k of rules.injection) findings.push({ label: '疑似企圖操控 AI 判斷', detail: `「${k}」`, severity: 'danger' });
 
   let score = rules.score;
   let scamType = rules.scamType;
   let reasoning = '';
   let source = 'rules';
   let extractedText = '';
+  let llmScore = null;
+  const masked = maskForLLM(text);
 
   if (provider() && (text || imageDataUrl)) {
     try {
       const out = await llmJSON({
         system: SYSTEM,
-        user: `訊息文字：\n"""\n${text || '（無文字，請依截圖判斷）'}\n"""`,
+        user: `訊息文字（帳號與電話已遮罩）：\n"""\n${masked || '（無文字，請依截圖判斷）'}\n"""`,
         imageDataUrl,
       });
-      if (out && typeof out.score === 'number') {
-        score = Math.round(0.7 * out.score + 0.3 * rules.score);
-        if (out.scam_type && out.scam_type !== '無') scamType = out.scam_type;
-        reasoning = out.reasoning || '';
-        extractedText = imageDataUrl ? String(out.extracted_text || '') : '';
+      if (out && Number.isFinite(Number(out.score))) {
+        llmScore = clamp(out.score);
+        score = blendScores(rules.score, llmScore);
+        if (isKnownType(out.scam_type)) scamType = out.scam_type;
+        reasoning = String(out.reasoning || '').slice(0, 120);
+        extractedText = imageDataUrl ? String(out.extracted_text || '').slice(0, 4000) : '';
         // 截圖轉錄的文字也跑一次規則，讓話術證據可被追溯
         if (extractedText) {
           const r2 = contentRules(extractedText);
           for (const k of [...r2.typeKeywords, ...r2.pressure, ...r2.secrecy]) findings.push({ label: '截圖中的可疑用語', detail: `「${k}」`, severity: 'warn' });
         }
-        const haystack = text + extractedText.replace(/\s+/g, '');
-        for (const t of out.tactics || []) {
-          // 只顯示能在原文（或截圖轉錄文字）中找到的引用，避免模型捏造證據
-          if (t.quote && haystack.includes(String(t.quote).replace(/\s+/g, ''))) {
-            findings.push({ label: `AI 辨識話術：${t.name}`, detail: `「${t.quote}」`, severity: 'warn' });
+        // 只顯示能在原文中找到的引用，避免模型捏造證據。
+        // 截圖沒有獨立的 OCR 可對照，只能比對模型自己的轉錄文字，因此標示為「截圖轉錄」而非已驗證。
+        const norm = (s) => String(s).replace(/\s+/g, '');
+        for (const t of Array.isArray(out.tactics) ? out.tactics.slice(0, 6) : []) {
+          const q = norm(t?.quote || '');
+          if (!q) continue;
+          if (norm(masked).includes(q)) {
+            findings.push({ label: `AI 辨識話術：${String(t.name || '').slice(0, 20)}`, detail: `「${String(t.quote).slice(0, 60)}」`, severity: 'warn' });
+          } else if (extractedText && norm(extractedText).includes(q)) {
+            findings.push({ label: `AI 辨識話術（截圖轉錄）：${String(t.name || '').slice(0, 20)}`, detail: `「${String(t.quote).slice(0, 60)}」`, severity: 'warn' });
           }
         }
         source = imageDataUrl ? 'llm+rules（含截圖）' : 'llm+rules';
@@ -111,7 +152,10 @@ export async function contentAgent(input) {
   }
 
   if (!text && !imageDataUrl && !input.message?.imageOcrHint) {
-    return { agent: 'content', name: '內容分析 Agent', score: 0, scamType: '無', summary: '沒有提供相關訊息，略過內容分析。', findings: [], source: 'none' };
+    const summary = input.channel === 'atm'
+      ? '在 ATM 前通常拿不到訊息（被害人多半正在通話），改由關懷提問與帳戶訊號判斷。'
+      : '沒有提供相關訊息，略過內容分析。';
+    return { agent: 'content', name: '內容分析 Agent', score: 0, scamType: '無', summary, findings: [], source: 'none' };
   }
   if (!text && imageDataUrl && source === 'rules') {
     // 規則無法讀圖：如實說明，不假裝「沒有風險」
@@ -125,5 +169,5 @@ export async function contentAgent(input) {
 
   const summary = reasoning
     || (score >= 30 ? `訊息符合「${scamType}」特徵` : '未發現明顯詐騙話術');
-  return { agent: 'content', name: '內容分析 Agent', score, scamType, summary, findings, source, extractedText };
+  return { agent: 'content', name: '內容分析 Agent', score, scamType, summary, findings, source, extractedText, llmScore, rulesScore: rules.score };
 }

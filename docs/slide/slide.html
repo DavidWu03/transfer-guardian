@@ -63,7 +63,7 @@ h2 i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(-
 
 /* results */
 table{width:100%;border-collapse:collapse;font-size:16.5px}
-th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}
 th{font-size:14px;color:var(--mute);font-weight:700}
 td:first-child,th:first-child{text-align:left}
 td.up{color:var(--low);font-weight:800;font-size:20px}
@@ -85,7 +85,7 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
     <div class="logo">🛡</div>
     <div class="title">
       <h1>轉帳守門員<span>TransferGuardian</span></h1>
-      <p>按下「確認轉帳」的那一刻，<b>多個 AI agent 平行分析訊息、連結與交易行為</b>，白話說明為什麼危險，並分級介入</p>
+      <p>按下「確認轉帳」的那一刻，<b>三個專家 agent（多模態 LLM＋2 個規則引擎）平行分析</b>訊息、連結與交易行為，並分級介入</p>
     </div>
     <div class="tags">
       <span class="tag track">賽道：AI for Trust &amp; Safety</span>
@@ -106,8 +106,8 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
         <p class="src">遠東銀行統計 2025-02～2026-06（聯合報 2026-07-20）</p>
       </div>
       <div class="card">
-        <div class="stat"><span class="num">60<small>歲+</small></span><span class="txt">60 歲以上被害人以<b>投資詐欺</b>為主；假檢警平均每案近 <b>200 萬</b></span></div>
-        <p class="src">內政部統計 2026 上半年；刑事局 2025 上半年假檢警分析</p>
+        <div class="stat"><span class="num">60<small>歲+</small></span><span class="txt">60 歲以上被害人以<b>投資詐欺</b>為主；59 歲以下以<b>網購</b>為主</span></div>
+        <p class="src">內政部統計通報（2026 年 1–6 月，2026-09-07 發布）</p>
       </div>
       <div class="insight">臨櫃匯款有行員「關懷提問」，<br>網銀與 App 轉帳卻沒有人在旁邊。<br><b>最有效的攔阻點：按下轉帳之前。</b></div>
     </section>
@@ -117,7 +117,7 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
       <h2><i>2</i>解法：轉帳前的最後一道關</h2>
       <div class="card">
         <div class="flow">
-          <div class="box req">確認轉帳<small>交易先暫停</small></div>
+          <div class="box req">App／ATM<br>確認轉帳<small>交易先暫停</small></div>
           <div class="arrow">→</div>
           <div class="agents">
             <div class="agent"><span class="ic">💬</span><div><b>內容 Agent・多模態 LLM</b><span>讀文字與截圖，辨識 11 類詐騙話術，引用原句當證據</span></div></div>
@@ -125,7 +125,7 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
             <div class="agent"><span class="ic">🏦</span><div><b>帳戶與交易 Agent</b><span>警示帳戶、首次收款、金額偏離、交易所買幣、聯防回報</span></div></div>
           </div>
           <div class="arrow">→</div>
-          <div class="box judge">裁決 Agent<small>確定性門檻決定處置<br>LLM 只寫白話說明</small></div>
+          <div class="box judge">裁決 Agent<small>確定性門檻決定處置<br>意見分歧→人工覆核</small></div>
         </div>
         <div class="levels">
           <div class="lv" style="background:var(--low)">0–29 放行<small>正常轉帳無感通過</small></div>
@@ -136,9 +136,9 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
       </div>
       <div class="feat">
         <div class="card"><b>🗣 數位版臨櫃關懷提問</b><p>依詐騙類型問 3 題，由程式判讀；<strong>回答只能提高風險</strong>，防詐團教被害人怎麼答。</p></div>
-        <div class="card"><b>🤝 金融聯防（模擬）</b><p>回報可疑帳戶，下一位轉給同帳戶的人就會看到警示，專治小額大量的網購詐騙。</p></div>
-        <div class="card"><b>🧠 對應詐騙心理</b><p>急迫→冷靜期；要你保密→通知家人；冒充權威→附原句證據；保證獲利→針對性提問</p></div>
-        <div class="card"><b>📷 只有截圖也能判斷</b><p>多模態 LLM 讀圖並轉錄文字，再交給規則與連結 agent 交叉檢查</p></div>
+        <div class="card"><b>🤝 金融聯防（模擬）</b><p>回報後，下一位轉給同帳戶的人會看到警示，對付一個人頭帳戶騙多人。</p></div>
+        <div class="card"><b>🧠 對應詐騙心理</b><p>急迫→冷靜期；保密→通知家人；冒充權威→附原句證據；保證獲利→針對性提問</p></div>
+        <div class="card"><b>📷 只有截圖也能判斷</b><p>多模態 LLM 讀圖並轉錄文字；送出前可先塗黑無關人士資料</p></div>
       </div>
     </section>
 
@@ -148,19 +148,20 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
       <div class="card">
         <table>
           <tr><th>自建合成評估</th><th>純規則</th><th>LLM＋規則</th></tr>
-          <tr><td>困難集詐騙<br>被強力介入</td><td>3 / 8</td><td class="up">7 / 8</td></tr>
-          <tr><td>正常案例被打擾</td><td>0 / 28</td><td class="up">0 / 28</td></tr>
+          <tr><td>改寫話術的詐騙<br>被強力介入</td><td>3 / 8</td><td class="up">7 / 8</td></tr>
+          <tr><td>小額詐騙被介入</td><td>1 / 6</td><td class="up">5 / 6</td></tr>
+          <tr><td>正常案例被強力介入</td><td>0 / 34</td><td class="up">0 / 34</td></tr>
           <tr><td>「只有截圖」情境</td><td>42 分<br><small>讀不到圖</small></td><td class="up">75 分<br><small style="font-weight:500">冷靜期</small></td></tr>
         </table>
-        <p class="note">困難集＝改寫過的詐騙話術＋含嚇人字眼的正常訊息。資料為團隊自建的合成案例，<b>不代表真實世界準確率</b>。LLM：AWS Bedrock Claude Sonnet 5.5。</p>
+        <p class="note">團隊自建的合成案例、單次執行、樣本小，<b>不代表真實世界準確率</b>。代價：正常但首次收款、金額偏大的轉帳會被要求回答關懷提問（6/6）。LLM：AWS Bedrock Claude Sonnet 5.5。</p>
       </div>
       <div class="card">
         <ul class="trust">
-          <li><b>LLM 不能放行或攔阻</b>，只負責說明；處置由確定性門檻決定</li>
-          <li>每個結論附證據，LLM 引用的話術必須能在原文找到</li>
-          <li>單一 agent 失敗不會讓守門員失效；全程寫入稽核紀錄</li>
-          <li>165 統計件數與財損前五名的詐騙類型，都有對應規則與關懷提問</li>
-          <li>沒有 LLM 時退回純規則模式，仍可完整運作</li>
+          <li>處置由確定性門檻決定；<b>LLM 只能提高風險</b></li>
+          <li>每個結論附證據，引用須能在原文找到</li>
+          <li>規則與 AI 分歧或 agent 失敗 → 人工覆核</li>
+          <li>165 前五名類型都有對應規則（多為部分涵蓋）</li>
+          <li>送 LLM 前遮罩帳號電話；逾時退回規則</li>
         </ul>
       </div>
     </section>
@@ -168,8 +169,8 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
 
   <footer>
     <div><b>技術</b>AWS Bedrock（Claude Sonnet 5.5，多模態）・Node.js 零依賴伺服器・規則＋LLM 混合・合成資料評估</div>
-    <div><b>誠實的限制</b>交付金融卡、面交現金、在釣魚頁輸入卡號不經過轉帳；警示帳戶、黑名單、交易所清單為模擬資料</div>
-    <div><b>下一步</b>串接警示帳戶與 165 通報、多日分批匯款偵測、裝置與登入異常訊號（防盜用）、延伸到 ATM 與臨櫃</div>
+    <div><b>誠實的限制</b>交付金融卡、面交現金不經過轉帳；名單為模擬資料；示範未實作真實轉帳授權與聯防防灌報</div>
+    <div><b>下一步</b>串接警示帳戶與 165 通報、多日分批匯款偵測、裝置與登入異常訊號（防盜用）、手機端 OCR 去識別化、延伸到臨櫃</div>
     <div><b>GitHub</b><span class="gh">github.com/DavidWu03/<br>transfer-guardian</span></div>
   </footer>
 </div>

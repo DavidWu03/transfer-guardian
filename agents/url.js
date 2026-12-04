@@ -2,11 +2,19 @@ import {
   OFFICIAL_DOMAINS, BRAND_KEYWORDS, SHORTENERS, RISKY_TLDS, BLACKLIST_DOMAINS, DOMAIN_AGE_DAYS,
 } from '../data/mock.js';
 
-const URL_RE = /https?:\/\/[^\s<>"'）)」]+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|top|xyz|vip|icu|cc|tw|cfd|sbs|click|shop|work|live|buzz|site|online)\b(?:\/[^\s]*)?/gi;
+// 網址字元限定 ASCII：中文訊息常把網址和中文黏在一起（「請點https://x.top完成認證」），遇到第一個非 ASCII 字元就截斷
+const URL_CHARS = "[A-Za-z0-9\\-._~:/?#@!$&*+,;=%]";
+const URL_RE = new RegExp(
+  `https?://${URL_CHARS}+|\\b(?:[a-z0-9-]+\\.)+(?:com|net|org|top|xyz|vip|icu|cc|tw|me|cfd|sbs|click|shop|work|live|buzz|site|online)\\b(?:/${URL_CHARS}*)?`,
+  'gi',
+);
 
 export function extractUrls(text) {
-  return [...new Set((text.match(URL_RE) || []).map((u) => u.replace(/[.,;，。]+$/, '')))];
+  return [...new Set((text.match(URL_RE) || []).map((u) => u.replace(/[.,;:!?]+$/, '')))];
 }
+
+// 官方網域：完全相同或為其子網域；.gov.tw 為政府限定註冊，一律視為官方
+const isOfficial = (host) => OFFICIAL_DOMAINS.some((o) => host === o || host.endsWith(`.${o}`)) || host.endsWith('.gov.tw');
 
 function hostOf(u) {
   try {
@@ -43,20 +51,27 @@ export function analyzeUrl(raw) {
   let score = 0;
   const add = (pts, label, detail, severity = 'warn') => { score += pts; findings.push({ label, detail, severity }); };
 
-  if (OFFICIAL_DOMAINS.includes(reg) && host === reg) {
-    return { url: raw, host, score: 0, findings: [{ label: '官方網域', detail: `${host} 在官方網域清單中`, severity: 'info' }] };
+  if (isOfficial(host)) {
+    return { url: raw, host, score: 0, findings: [{ label: '官方網域', detail: `${host} 屬於官方網域`, severity: 'info' }] };
   }
   if (BLACKLIST_DOMAINS.has(reg)) add(95, '命中黑名單', `${reg} 在（模擬）詐騙網域黑名單中`, 'danger');
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) add(60, 'IP 位址當網址', host, 'danger');
   if (SHORTENERS.includes(reg)) add(35, '短網址，無法判斷真實目的地', reg);
   if (host.includes('xn--') || raw.includes('@')) add(40, '網址含可疑編碼／@ 符號', raw, 'danger');
 
-  const brand = BRAND_KEYWORDS.find((b) => host.includes(b));
-  if (brand && !OFFICIAL_DOMAINS.includes(reg)) {
+  // 品牌比對用「完整標籤」而非子字串：hncb-secure.top 會命中 hncb，airline.com 不會命中 line
+  const tokens = host.split(/[.-]/);
+  const brand = BRAND_KEYWORDS.find((b) => tokens.includes(b));
+  if (brand) {
     add(70, '疑似冒用品牌網域', `網址含「${brand}」，但註冊網域是 ${reg}，不是官方網域`, 'danger');
   } else {
-    const near = OFFICIAL_DOMAINS.find((o) => { const d = lev(reg, o); return d >= 1 && d <= 2; });
-    if (near) add(70, '與官方網域極度相似', `${reg} 與 ${near} 只差幾個字元`, 'danger');
+    // 與官方網域只差 1–2 個字元；短網域（如 line.me）只看差 1 個字元且同後綴，並降低權重，避免誤判
+    for (const o of OFFICIAL_DOMAINS) {
+      const oreg = regDomain(o);
+      const d = lev(reg, oreg);
+      if (oreg.length >= 9 && d >= 1 && d <= 2) { add(70, '與官方網域極度相似', `${reg} 與 ${oreg} 只差幾個字元`, 'danger'); break; }
+      if (oreg.length < 9 && d === 1 && reg.split('.').pop() === oreg.split('.').pop()) { add(40, '與官方網域相似', `${reg} 與 ${oreg} 只差 1 個字元`); break; }
+    }
   }
   if (RISKY_TLDS.includes(tld)) add(25, '高風險網域後綴', `.${tld}`);
   if ((host.match(/-/g) || []).length >= 2 || host.length > 35) add(15, '網域結構可疑', '連字號過多或網域過長');

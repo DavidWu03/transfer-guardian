@@ -33,6 +33,12 @@ main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;p
 .chat{flex:1;overflow:auto;padding:14px;background:#cfe0f1}
 .bubble{background:#fff;border-radius:4px 16px 16px 16px;padding:10px 12px;max-width:92%;box-shadow:0 1px 2px rgba(0,0,0,.08);white-space:pre-wrap;word-break:break-word;font-size:14px}
 .who{font-size:12px;color:#44566f;margin:0 0 4px 4px}
+.edit-hint{color:#1a56db}
+.chat-note{background:#fff7e6;border:1px dashed #f5c26b;border-radius:10px;padding:10px 12px;font-size:13px;color:#7a4b00;margin-top:8px}
+#bank.atm{border-radius:16px;border-color:#334155}
+#bank.atm .top{background:#334155}
+#bank.atm .form input{font-size:16px}
+.bubble:focus{outline:2px solid var(--brand);outline-offset:2px}
 .shot{margin-top:8px;max-width:92%;border-radius:10px;border:1px solid #fff}
 .upl{padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);background:#fff}
 .upl label{color:var(--brand);cursor:pointer;font-weight:600}
@@ -101,6 +107,14 @@ main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;p
 .seg.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .esc{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:8px 12px;font-size:13px}
 .reset{margin-left:auto;font-size:12px;color:var(--mute);background:none;border:0;cursor:pointer;text-decoration:underline}
+.modal{position:fixed;inset:0;background:rgba(15,28,51,.55);display:grid;place-items:center;z-index:50}
+.modal[hidden]{display:none}
+.modal-box{background:#fff;border-radius:16px;padding:18px 20px;width:min(560px,94vw);max-height:94vh;display:flex;flex-direction:column;gap:10px}
+.modal-box h3{margin:0;font-size:18px}
+.cwrap{overflow:auto;max-height:56vh;border:1px solid var(--line);border-radius:10px;background:#f4f6fb;text-align:center}
+#rcanvas{max-width:100%;cursor:crosshair;touch-action:none}
+.mrow{display:flex;gap:8px;justify-content:flex-end}
+.linkbtn{background:none;border:0;color:var(--brand);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:0;margin-left:8px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f1c33;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s;max-width:90vw}
 .toast.on{opacity:1}
 </style>
@@ -119,14 +133,14 @@ main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;p
     <p class="cap">① 使用者收到的訊息</p>
     <div class="phone line">
       <div class="top" id="chTitle">LINE</div>
-      <div class="chat"><p class="who" id="who"></p><div class="bubble" id="bubble"></div><img class="shot" id="shot" hidden alt="使用者上傳的截圖"></div>
+      <div class="chat"><p class="who"><span id="who"></span><span class="edit-hint"> ・ ✎ 可直接修改訊息</span></p><div class="bubble" id="bubble" contenteditable="plaintext-only" spellcheck="false" title="可直接點擊修改訊息內容"></div><img class="shot" id="shot" hidden alt="使用者上傳的截圖"><p class="chat-note" id="chatNote" hidden></p></div>
       <div class="upl"><label>＋ 附上訊息截圖（選填）<input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label>
-        <span id="fileNote"> 多模態分析需啟用 LLM</span></div>
+        <span id="fileNote"> 多模態分析需啟用 LLM</span><button class="linkbtn" id="redactBtn" hidden>🖍 遮蔽個資</button></div>
     </div>
   </section>
 
   <section>
-    <p class="cap">② 示範銀行 App ・ 轉帳</p>
+    <p class="cap" id="bankCap">② 示範銀行 App ・ 轉帳</p>
     <div class="phone bank" id="bank">
       <div class="top">轉帳</div>
       <div class="form">
@@ -143,6 +157,15 @@ main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;p
 
   <section class="panel" id="panel"></section>
 </main>
+<div class="modal" id="redact" hidden>
+  <div class="modal-box">
+    <h3>🔒 送出前的隱私檢查</h3>
+    <p class="note">截圖會送到 AI（AWS Bedrock，美國區域）分析，伺服器不會儲存截圖。請在圖上<b>拖曳滑鼠</b>，把與這筆轉帳無關的人的名字、頭像、電話塗黑。送出前會重新編碼圖片，一併去除拍攝位置等中繼資料。</p>
+    <div class="cwrap"><canvas id="rcanvas"></canvas></div>
+    <label class="note"><input type="checkbox" id="rconsent"> 我確認這張截圖可以送出分析</label>
+    <div class="mrow"><button class="btn" id="rundo">復原一筆</button><button class="btn" id="rcancel">取消</button><button class="btn pri" id="rok" disabled>完成並使用</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -155,27 +178,33 @@ const TAGS = { content: '多模態 LLM + 規則', url: '規則 + 網域查詢（
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const colorOf = (s) => (s >= 80 ? COLOR.critical : s >= 60 ? COLOR.high : s >= 30 ? COLOR.medium : COLOR.low);
 
-let DATA, cur, shot = null, busy = false;
+let DATA, cur, shot = null, analyzing = false;
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
 
 async function init() {
-  DATA = await (await fetch('/api/scenarios')).json();
+  try {
+    DATA = await (await fetch('/api/scenarios')).json();
+  } catch (e) {
+    $('#panel').innerHTML = `<h2>無法載入示範資料</h2><p class="note">請確認伺服器已啟動（npm start）後重新整理頁面。${esc(e.message)}</p>`;
+    return;
+  }
   $('#llm').textContent = DATA.llm === 'none' ? 'LLM：未連線（純規則模式）' : `LLM：${DATA.llm}`;
   if (DATA.llm !== 'none') $('#fileNote').textContent = ' 已啟用多模態 LLM，可直接讀取截圖';
   $('#chips').innerHTML = DATA.scenarios.map((s) =>
     `<button class="chip" data-id="${s.id}">${esc(s.title)}<span class="b ${s.badge}">${s.badge === 'scam' ? '詐騙' : '正常'}</span></button>`).join(' ');
   $('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) load(b.dataset.id); });
   $('#file').addEventListener('change', onFile);
+  $('#redactBtn').addEventListener('click', () => { if (shot) openRedact(shot, setShot); });
   $('#go').addEventListener('click', run);
   $('#reset').addEventListener('click', async () => { await api('/api/reset', {}); toast('已清空金融聯防回報'); });
   load(DATA.scenarios[0].id);
 }
 
 function load(id) {
-  if (busy) return;
+  if (analyzing) return; // 分析進行中才擋；有彈窗時切換情境會直接關掉彈窗
   cur = DATA.scenarios.find((s) => s.id === id);
-  shot = null; $('#shot').hidden = true; $('#file').value = '';
+  setShot(null); $('#file').value = '';
   document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.id === id));
   const cu = DATA.customers[cur.customerId];
   $('#chTitle').textContent = cur.channel;
@@ -183,20 +212,27 @@ function load(id) {
   $('#bubble').textContent = cur.message.text;
   $('#bubble').hidden = !cur.message.text;
   if (cur.message.imageUrl) {
-    // 情境內建截圖：轉成 data URL，和使用者自行上傳走同一條路徑
+    // 情境內建截圖：轉成 data URL，和使用者自行上傳走同一條路徑；圖載入前先不能送出
+    $('#go').disabled = true;
     fetch(cur.message.imageUrl).then((r) => r.blob()).then((b) => {
       const fr = new FileReader();
-      fr.onload = () => { if (cur.id === id) { shot = fr.result; $('#shot').src = shot; $('#shot').hidden = false; } };
+      fr.onload = () => { if (cur.id === id) { setShot(fr.result); $('#go').disabled = false; } };
       fr.readAsDataURL(b);
-    });
+    }).catch(() => { if (cur.id === id) $('#go').disabled = false; });
   }
-  $('#from').textContent = `${cu.name} ・ 活存帳戶 ・ ${cu.age} 歲`;
+  const atm = cur.mode === 'atm';
+  $('#bank').classList.toggle('atm', atm);
+  $('#bank .top').textContent = atm ? '🏧 ATM 轉帳' : '轉帳';
+  $('#bankCap').textContent = atm ? '② 示範銀行 ATM ・ 轉帳' : '② 示範銀行 App ・ 轉帳';
+  $('#chatNote').hidden = !atm;
+  $('#chatNote').textContent = atm ? 'ATM 前沒有訊息可分析：被害人通常正一邊講電話、一邊照對方指示操作。守門員改用帳戶訊號，加上 ATM 螢幕上的關懷提問來判斷。' : '';
+  $('#from').textContent = `${cu.name} ・ ${atm ? '金融卡' : '活存帳戶'} ・ ${cu.age} 歲`;
   $('#bankCode').value = cur.transfer.payeeBank || '';
   $('#acct').value = cur.transfer.payeeAccount;
   $('#payee').value = cur.transfer.payeeName;
   $('#amount').value = cur.transfer.amount;
   $('#note').value = cur.transfer.note || '';
-  $('#go').disabled = false;
+  if (!cur.message.imageUrl) $('#go').disabled = false;
   document.querySelector('#bank .overlay')?.remove();
   $('#panel').innerHTML = `<h2>守門員・分析過程</h2><p class="hint">按下「確認轉帳」，守門員會在送出前攔下這筆交易，交給三位專家 agent 平行分析。</p>
     <div class="empty">等待轉帳請求…</div>`;
@@ -204,10 +240,43 @@ function load(id) {
 
 function onFile(e) {
   const f = e.target.files[0]; if (!f) return;
-  if (f.size > 4 * 1024 * 1024) { toast('圖片請小於 4MB'); e.target.value = ''; return; }
+  if (f.size > 3.5 * 1024 * 1024) { toast('圖片請小於 3.5MB'); e.target.value = ''; return; }
   const r = new FileReader();
-  r.onload = () => { shot = r.result; $('#shot').src = shot; $('#shot').hidden = false; };
+  r.onload = () => openRedact(r.result, (url) => { setShot(url); }, () => { e.target.value = ''; });
   r.readAsDataURL(f);
+}
+
+function setShot(url) {
+  shot = url;
+  if (url) $('#shot').src = url;
+  $('#shot').hidden = !url;
+  $('#redactBtn').hidden = !url;
+}
+
+// 隱私檢查：在瀏覽器裡塗黑，塗黑後的圖才會送出（原圖不離開這台電腦）
+function openRedact(src, onDone, onCancel) {
+  const modal = $('#redact'), cv = $('#rcanvas'), ctx = cv.getContext('2d');
+  const img = new Image();
+  const rects = []; let drag = null;
+  const draw = () => {
+    ctx.drawImage(img, 0, 0);
+    ctx.fillStyle = '#000';
+    for (const r of drag ? [...rects, drag] : rects) ctx.fillRect(r.x, r.y, r.w, r.h);
+  };
+  const pt = (ev) => { const b = cv.getBoundingClientRect(); return { x: (ev.clientX - b.left) * cv.width / b.width, y: (ev.clientY - b.top) * cv.height / b.height }; };
+  const norm = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+  let start = null;
+  cv.onpointerdown = (ev) => { start = pt(ev); cv.setPointerCapture(ev.pointerId); };
+  cv.onpointermove = (ev) => { if (start) { drag = norm(start, pt(ev)); draw(); } };
+  cv.onpointerup = (ev) => { if (start && drag && drag.w > 3 && drag.h > 3) rects.push(drag); start = null; drag = null; draw(); };
+  $('#rundo').onclick = () => { rects.pop(); draw(); };
+  $('#rconsent').checked = false; $('#rok').disabled = true;
+  $('#rconsent').onchange = () => { $('#rok').disabled = !$('#rconsent').checked; };
+  const close = () => { modal.hidden = true; };
+  $('#rcancel').onclick = () => { close(); onCancel?.(); };
+  $('#rok').onclick = () => { close(); onDone(cv.toDataURL('image/jpeg', 0.9)); };
+  img.onload = () => { cv.width = img.naturalWidth; cv.height = img.naturalHeight; draw(); modal.hidden = false; };
+  img.src = src;
 }
 
 function agentCard(id, name) {
@@ -222,20 +291,21 @@ function fillAgent(a) {
   $('.score', el).textContent = a.score; $('.score', el).style.color = colorOf(a.score);
   const m = $('.meter i', el); m.style.background = colorOf(a.score); requestAnimationFrame(() => (m.style.width = a.score + '%'));
   $('.sum', el).textContent = a.summary;
-  $('.tag', el).textContent = `${TAGS[a.agent]} ・ ${a.source}`;
+  $('.tag', el).textContent = `${TAGS[a.agent]} ・ ${a.source} ・ ${a.ms ?? '?'} ms`;
+  if (a.failed) el.style.borderColor = 'var(--medium)';
   $('.finds', el).innerHTML = (a.findings || []).slice(0, 6).map((f) =>
     `<li><span class="sv ${f.severity}"></span><span><b>${esc(f.label)}</b> ${esc(f.detail)}</span></li>`).join('');
 }
 
 async function run() {
-  if (busy) return; busy = true; $('#go').disabled = true;
+  if (analyzing) return; analyzing = true; $('#go').disabled = true;
   const input = {
-    customerId: cur.customerId, hour: cur.hour,
-    message: { text: cur.message.text, imageDataUrl: shot || undefined },
+    customerId: cur.customerId, hour: cur.hour, channel: cur.mode === 'atm' ? 'atm' : 'app',
+    message: { text: $('#bubble').hidden ? '' : $('#bubble').innerText.trim(), imageDataUrl: shot || undefined },
     transfer: { payeeBank: $('#bankCode').value, payeeAccount: $('#acct').value.trim(), payeeName: $('#payee').value.trim(), amount: Number($('#amount').value), note: $('#note').value },
   };
   $('#panel').innerHTML = `<h2>守門員・分析過程</h2><p class="hint">交易已暫停，正在分析…</p>
-    <div class="flow"><b>轉帳請求</b>→<b>協調 Agent</b>→<b>3 位專家（平行）</b>→<b>裁決 Agent</b>→<b>處置</b></div>
+    <div class="flow"><b>轉帳請求</b>→<b>協調 Agent</b>→<b>3 位專家（伺服器平行執行）</b>→<b>裁決 Agent</b>→<b>處置</b></div>
     <div class="agents">${agentCard('content', '內容分析 Agent')}${agentCard('url', '連結分析 Agent')}${agentCard('account', '帳戶與交易 Agent')}</div><div id="jz"></div>`;
   let r;
   try {
@@ -243,19 +313,21 @@ async function run() {
     r = await res.json(); if (r.error) throw new Error(r.error);
   } catch (e) {
     $('#panel').insertAdjacentHTML('beforeend', `<p class="note">分析失敗：${esc(e.message)}</p>`);
-    busy = false; $('#go').disabled = false; return;
+    analyzing = false; $('#go').disabled = false; return;
   }
-  for (const k of ['content', 'url', 'account']) { await sleep(450); fillAgent(r[k]); }
-  await sleep(500);
+  // 三個 agent 在伺服器是平行執行的；畫面為了好讀依序呈現，卡片上的 ms 是各自的實際耗時
+  for (const k of ['content', 'url', 'account']) { await sleep(180); fillAgent(r[k]); }
+  await sleep(300);
   const j = r.judge;
   $('#jz').innerHTML = `<div class="judge" style="border-color:${COLOR[j.level]}">
     <div class="row"><span class="big" style="color:${COLOR[j.level]}">${j.score}</span><span class="pill" style="background:${COLOR[j.level]}">${LEVEL[j.level]}</span><b>${esc(j.actionLabel)}</b></div>
     <div class="scale"><i style="left:0"></i></div><div class="scale-l"><span>0 放行</span><span>30 二次確認</span><span>60 冷靜期</span><span>80 暫停＋通知</span></div>
-    <ul class="ev">${j.evidence.slice(0, 7).map((e) => `<li><span class="ag">${esc(e.agentName.replace(' Agent', ''))}</span><span><b>${esc(e.label)}</b> ${esc(e.detail)}</span></li>`).join('') || '<li>沒有發現風險證據。</li>'}</ul>
-    <p class="meta">處置由確定性門檻決定，LLM 只負責撰寫說明，不能放行或攔阻交易。總耗時 ${r.totalMs} ms ・ 已寫入稽核紀錄。</p></div>`;
+    <ul class="ev">${(j.evidence || []).slice(0, 7).map((e) => `<li><span class="ag">${esc(e.agentName.replace(' Agent', ''))}</span><span><b>${esc(e.label)}</b> ${esc(e.detail)}</span></li>`).join('') || '<li>沒有發現風險證據。</li>'}</ul>
+    <p class="meta">處置由確定性的門檻與決策函式決定；LLM 只提供語意訊號（只能提高風險）與白話說明。裁決 ${j.ms ?? '?'} ms ・ 總耗時 ${r.totalMs} ms ・ 已寫入稽核紀錄。</p></div>`;
   requestAnimationFrame(() => ($('.scale i').style.left = `calc(${j.score}% - 2px)`));
   $('#panel .hint').textContent = '分析完成。處置已顯示在左側示範銀行 App。';
-  await sleep(600);
+  await sleep(400);
+  analyzing = false;
   overlay(j, input, r.id);
 }
 
@@ -277,17 +349,21 @@ function overlay(j, input, id) {
   const box = document.createElement('div');
   box.className = `overlay lvl-${j.level}`;
   const care = !j.careDone && j.care?.length
-    ? `<div class="care"><p class="care-t">關懷提問（就像臨櫃行員會問您的）</p>${j.care.map((c) =>
+    ? `<div class="care"><p class="care-t">關懷提問（就像臨櫃行員會問您的，答完最後一題即送出）</p>${j.care.map((c) =>
         `<div class="cq" data-id="${esc(c.id)}"><span>${esc(c.q)}</span><span class="yn"><button class="seg" data-v="yes">是</button><button class="seg" data-v="no">否</button></span></div>`).join('')}</div>`
     : '';
   const fam = `通知信任聯絡人（${esc(cu.family.name)}）`;
   const report = '<button class="btn" data-a="report">回報可疑帳戶（金融聯防）</button>';
   let btns;
-  if (j.action === 'allow') btns = '<button class="btn pri" data-a="ok">確認轉帳</button>';
+  const atm = j.channel === 'atm';
+  if (atm && (j.action === 'delay' || j.action === 'block_and_notify')) {
+    // ATM 前沒辦法等 30 分鐘：直接建議取消、撥 165、請行員協助
+    btns = `<button class="btn ${j.action === 'delay' ? 'pri' : 'dng'}" data-a="cancel">取消這筆轉帳</button><button class="btn" data-a="165">撥打 165 查證</button><button class="btn" data-a="human">請行員協助</button><button class="btn" data-a="family">${fam}</button>${report}`;
+  } else if (j.action === 'allow') btns = '<button class="btn pri" data-a="ok">確認轉帳</button>';
   else if (j.action === 'confirm') btns = `<button class="btn pri" data-a="ok" ${j.unlocked ? '' : 'disabled'}>繼續轉帳</button><button class="btn" data-a="cancel">取消轉帳</button>`;
   else if (j.action === 'delay') btns = `<button class="btn pri" data-a="cool">進入 30 分鐘冷靜期</button><button class="btn" data-a="family">${fam}</button>${report}<button class="btn" data-a="cancel">取消轉帳</button>`;
   else btns = `<button class="btn dng" data-a="family">${fam}</button><button class="btn" data-a="165">撥打 165 反詐騙專線</button><button class="btn" data-a="human">轉接人工客服</button>${report}<button class="btn" data-a="cancel">取消轉帳</button>`;
-  box.innerHTML = `<div class="ov-head">🛡 轉帳守門員 ・ ${LEVEL[j.level]} ・ ${j.score} 分</div>
+  box.innerHTML = `<div class="ov-head">${atm ? '🏧 ATM 守門員' : '🛡 轉帳守門員'} ・ ${LEVEL[j.level]} ・ ${j.score} 分</div>
     <h3>${esc(j.headline)}</h3><p>${esc(j.explanation)}</p>
     ${j.careNote ? `<div class="esc">${esc(j.careNote)}</div>` : ''}
     <div class="amt">${money(t.amount)} → ${esc(t.payeeName)}（${esc(t.payeeAccount)}）</div>
@@ -301,7 +377,7 @@ function overlay(j, input, id) {
   async function submitCare() {
     box.querySelectorAll('.seg').forEach((s) => (s.disabled = true));
     const r = await api('/api/care', { id, answers: ans }).catch((e) => ({ error: e.message }));
-    if (r.error) { toast(r.error); return; }
+    if (r.error) { toast(r.error); box.querySelectorAll('.seg').forEach((s) => (s.disabled = false)); return; }
     const raised = r.score > j.score;
     const note = raised
       ? `依您的回答（${r.risky.length} 項警訊），風險由 ${j.score} 提高為 ${r.score} 分。`
@@ -321,21 +397,21 @@ function overlay(j, input, id) {
     }
     const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a;
-    post({ id, customerId: input.customerId, risk: j.score, action: j.action, userChoice: a });
+    post({ id, userChoice: a });
     if (a === 'report') {
       const r = await api('/api/report', { id }).catch(() => ({}));
       b.disabled = true;
-      return toast(r.ok ? `已回報帳戶 ${r.account}。之後轉給這個帳戶的交易會被加重判斷（模擬金融聯防）。` : '回報失敗');
+      return toast(r.ok ? `已回報帳戶 ${r.account}。按「取消轉帳」後再送一次，就會看到金融聯防的警示（模擬）。` : (r.error || '回報失敗'));
     }
     const msgs = {
       ok: '已送出轉帳（示範：未真實扣款）', cancel: '已取消轉帳，資金安全。',
       cool: '已進入 30 分鐘冷靜期，交易暫不生效，屆時會再次提醒您確認。',
       family: `已（模擬）通知信任聯絡人 ${cu.family.name}：「您的家人正準備轉帳 ${money(t.amount)}，疑似詐騙，請立即關心。」`,
-      '165': '示範：此處會撥打 165 反詐騙專線。', human: '示範：已轉接銀行人工客服進行安全查證。',
+      '165': '示範：此處會撥打 165 反詐騙專線。', human: atm ? '示範：已通知分行行員前來協助。' : '示範：已轉接銀行人工客服進行安全查證。',
     };
     say(msgs[a]);
     box.querySelectorAll('button').forEach((x) => (x.disabled = true));
-    busy = false; $('#go').disabled = false;
+    $('#go').disabled = false;
     setTimeout(() => box.remove(), 2600);
   });
 }
