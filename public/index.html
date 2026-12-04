@@ -107,6 +107,13 @@ main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;p
 .seg.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .esc{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:8px 12px;font-size:13px}
 .reset{margin-left:auto;font-size:12px;color:var(--mute);background:none;border:0;cursor:pointer;text-decoration:underline}
+.rights{border:1px solid #c7d7fe;background:#f5f8ff;border-radius:12px;padding:10px 12px;font-size:13px}
+.rights summary{font-weight:700;cursor:pointer;color:#1e3a8a}
+.rights ul{margin:6px 0 0 18px;padding:0;display:grid;gap:4px}
+.rights .dl{color:#9a3412;font-weight:700}
+.rights .sub{font-weight:700;margin-top:8px;font-size:12px;color:#1e3a8a}
+.rights .disc{font-size:11px;color:var(--mute);margin-top:6px}
+.rights .disc a{color:var(--mute)}
 .modal{position:fixed;inset:0;background:rgba(15,28,51,.55);display:grid;place-items:center;z-index:50}
 .modal[hidden]{display:none}
 .modal-box{background:#fff;border-radius:16px;padding:18px 20px;width:min(560px,94vw);max-height:94vh;display:flex;flex-direction:column;gap:10px}
@@ -366,7 +373,29 @@ function logCare(from, r, note) {
     <p class="meta">回答只能提高風險、不能降低：詐騙集團常事先教被害人怎麼回答。</p></div>`);
 }
 
+// 「您的權利與查證方式」：固定內容（伺服器 data/rights.js），不由 LLM 生成
+function rightsCard(r, open) {
+  if (!r) return '';
+  const li = (xs) => xs.map((x) => `<li>${esc(x)}</li>`).join('');
+  return `<details class="rights" ${open ? 'open' : ''}><summary>📘 您的權利與查證方式 <button class="linkbtn" data-speak>🔊 唸給我聽</button></summary>
+    <ul>${r.deadline ? `<li class="dl">${esc(r.deadline)}</li>` : ''}${li(r.never)}${li(r.rights)}</ul>
+    <p class="sub">萬一已經轉出去</p><ul>${li(r.after)}</ul>
+    <p class="disc">${esc(r.disclaimer)} 出處：${r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join('、')}</p></details>`;
+}
+
+// 唸給我聽：瀏覽器內建語音朗讀（不送到任何外部服務），方便看字吃力的長輩
+function speak(j) {
+  if (!('speechSynthesis' in window)) { toast('這個瀏覽器不支援語音朗讀'); return; }
+  speechSynthesis.cancel();
+  const r = j.rights || {};
+  const text = [j.headline, j.explanation, r.deadline, ...(r.never || []), ...(r.rights || [])].filter(Boolean).join('。');
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-TW'; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
 function overlay(j, input, id) {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
   document.querySelector('#bank .overlay')?.remove();
   const cu = DATA.customers[input.customerId];
   const t = input.transfer;
@@ -392,6 +421,7 @@ function overlay(j, input, id) {
     ${j.careNote ? `<div class="esc">${esc(j.careNote)}</div>` : ''}
     <div class="amt">${money(t.amount)} → ${esc(t.payeeName)}（${esc(t.payeeAccount)}）</div>
     ${care}${j.action === 'confirm' && !j.unlocked && care ? '<p class="note">請先回答上面的關懷提問。</p>' : ''}
+    ${rightsCard(j.rights, j.action === 'delay' || j.action === 'block_and_notify')}
     <div class="btns">${btns}</div><div id="res"></div>`;
   $('#bank').appendChild(box);
 
@@ -411,6 +441,7 @@ function overlay(j, input, id) {
   }
 
   box.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-speak]')) { e.preventDefault(); speak(j); return; }
     const seg = e.target.closest('.seg');
     if (seg) {
       const row = seg.closest('.cq');

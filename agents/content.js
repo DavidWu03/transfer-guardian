@@ -116,6 +116,7 @@ export async function contentAgent(input) {
   let extractedText = '';
   let llmScore = null;
   let rulesScore = rules.score;
+  let pressure = rules.pressure.length > 0;
   const masked = maskForLLM(text);
 
   if (provider() && (text || imageDataUrl)) {
@@ -135,6 +136,7 @@ export async function contentAgent(input) {
           const r2 = contentRules(extractedText);
           for (const k of [...r2.typeKeywords, ...r2.pressure, ...r2.secrecy]) findings.push({ label: '截圖中的可疑用語', detail: `「${k}」`, severity: 'warn' });
           for (const k of r2.injection) findings.push({ label: '截圖中疑似企圖操控 AI', detail: `「${k}」`, severity: 'danger' });
+          if (r2.pressure.length) pressure = true;
           if (r2.score > rulesScore) {
             rulesScore = r2.score;
             if (!isKnownType(scamType) && r2.scamType !== '無') scamType = r2.scamType;
@@ -180,5 +182,5 @@ export async function contentAgent(input) {
   const safeReasoning = reasoning && !(score >= 30 && REASSURING.test(reasoning)) ? reasoning : '';
   const summary = safeReasoning
     || (score >= 30 ? `訊息符合「${scamType}」特徵` : '未發現明顯詐騙話術');
-  return { agent: 'content', name: '內容分析 Agent', score, scamType, summary, findings, source, extractedText, llmScore, rulesScore };
+  return { agent: 'content', name: '內容分析 Agent', score, scamType, summary, findings, source, extractedText, llmScore, rulesScore, pressure };
 }

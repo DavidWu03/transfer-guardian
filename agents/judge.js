@@ -1,5 +1,6 @@
 import { llmJSON, provider } from '../llm.js';
 import { isKnownType, maskForLLM } from './content.js';
+import { buildRights } from '../data/rights.js';
 
 // 護欄：處置由「確定性的門檻與決策函式」決定，可稽核、可重現。
 // LLM 只提供語意訊號（且只能提高內容分數，見 content.js 的 blendScores）與白話說明，
@@ -179,6 +180,7 @@ export function fallbackJudge(content, url, account, channel = 'app') {
     agent: 'judge', name: '裁決 Agent', ...verdict, channel, actionLabel: labelFor(verdict.action, channel),
     ...templateExplanation(content, account, verdict, channel),
     care: verdict.action === 'allow' ? [] : careQuestions(content.scamType, { cryptoExchange: account.cryptoExchange, channel }),
+    rights: verdict.action === 'allow' ? null : buildRights(content.scamType, { deadline: Boolean(content.pressure) }),
     evidence: buildEvidence(content, url, account, verdict),
     source: 'fallback',
   };
@@ -219,6 +221,8 @@ export async function judgeAgent(input, content, url, account, { skipLLM = false
     actionLabel: labelFor(verdict.action, channel),
     ...copy,
     care,
+    // 權利提示卡：固定內容（data/rights.js），不由 LLM 生成
+    rights: verdict.action === 'allow' ? null : buildRights(content.scamType, { deadline: Boolean(content.pressure) }),
     evidence,
     source,
   };
