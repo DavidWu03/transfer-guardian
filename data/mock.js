@@ -60,7 +60,10 @@ export const OFFICIAL_DOMAINS = [
   'shopee.tw',
 ];
 
-// 品牌關鍵字：網域含這些字，但不是官方網域 → 疑似冒用
+// 品牌關鍵字：網域含這些字，但不是官方網域 → 疑似冒用。
+// 長品牌名用「標籤包含」比對（cathaybk-tw、esunbank-login、hncbsecure 都能抓到）；
+// 短而容易誤判的字（line、post、gov、momo、165）只比對完整標籤（避免 airline、washingtonpost 誤判）。
+export const BRAND_LONG = ['hncb', 'huanan', 'cathay', 'esun', 'ctbc', 'taishin', 'fubon', 'shopee', 'linepay', 'momoshop'];
 export const BRAND_KEYWORDS = [
   'hncb', 'huanan', 'line', '165', 'post', 'esun', 'cathay',
   'ctbc', 'taishin', 'fubon', 'momo', 'shopee', 'gov',

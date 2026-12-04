@@ -1,5 +1,5 @@
 import { llmJSON, provider } from '../llm.js';
-import { isKnownType } from './content.js';
+import { isKnownType, maskForLLM } from './content.js';
 
 // 護欄：處置由「確定性的門檻與決策函式」決定，可稽核、可重現。
 // LLM 只提供語意訊號（且只能提高內容分數，見 content.js 的 blendScores）與白話說明，
@@ -37,6 +37,8 @@ export function decide(content, url, account) {
   if (strong === 3) score += 10;
   score = Math.max(score, 0.6 * Math.max(c, u, a)); // 單一強訊號也要升級
   if (account.warningAccount) score = Math.max(score, 85); // 警示帳戶：硬規則
+  // ATM 非約定大額：被電話指揮的被害人常被教好答案，所以不依賴答題，直接暫停改臨櫃／撥 165
+  if (account.atmRisky) score = Math.max(score, THRESHOLDS.delay);
   if (u >= 90) score = Math.max(score, 70);          // 命中黑名單連結
 
   // 需要人工覆核的情況：至少升到「關懷提問」，不讓「資訊不足」變成「放行」（fail-safe 而非 fail-open）
@@ -87,9 +89,10 @@ export function careQuestions(type, { cryptoExchange = false, channel = 'app' } 
   const key = isKnownType(type) && Object.hasOwn(CARE_BY_TYPE, type) ? type : 'default';
   let ids = [...CARE_BY_TYPE[key]];
   // ATM：第一題固定問「是不是一邊講電話一邊照指示操作」（假客服、解除分期的典型樣貌）
-  if (channel === 'atm') ids = ['onPhone', ...ids.filter((x) => x !== 'onPhone' && x !== 'link')].slice(0, 3);
-  // 收款方是交易所：第一題換成「對方有叫您買幣嗎？」
+  // 收款方是交易所：加入「對方有叫您買幣嗎？」
   if (cryptoExchange && !ids.includes('crypto')) ids = ['crypto', ...ids.slice(0, 2)];
+  // ATM：第一題固定問「是不是一邊講電話一邊照指示操作」（放在最後處理，確保永遠是第一題）
+  if (channel === 'atm') ids = ['onPhone', ...ids.filter((x) => x !== 'onPhone' && x !== 'link')].slice(0, 3);
   return ids.map((id) => ({ id, q: CARE[id].q }));
 }
 
@@ -181,14 +184,14 @@ export function fallbackJudge(content, url, account, channel = 'app') {
   };
 }
 
-export async function judgeAgent(input, content, url, account) {
+export async function judgeAgent(input, content, url, account, { skipLLM = false } = {}) {
   const channel = input?.channel === 'atm' ? 'atm' : 'app';
   const verdict = decide(content, url, account);
   const evidence = buildEvidence(content, url, account, verdict);
   let copy = templateExplanation(content, account, verdict, channel);
   let source = 'template';
 
-  if (provider() && verdict.score >= THRESHOLDS.confirm) {
+  if (provider() && !skipLLM && verdict.score >= THRESHOLDS.confirm) {
     try {
       const out = await llmJSON({
         system: SYSTEM,
@@ -198,7 +201,8 @@ export async function judgeAgent(input, content, url, account) {
           處置: labelFor(verdict.action, channel),
           詐騙類型: content.scamType,
           各agent結論: [content, url, account].map((a) => ({ agent: a.name, 分數: a.score, 結論: a.summary })),
-          證據: evidence.slice(0, 8).map((e) => `${e.label}：${e.detail}`),
+          // 帳戶證據只送類別，不送收款人姓名、帳號、金額；其他證據也先遮罩帳號電話
+          證據: evidence.slice(0, 8).map((e) => (e.agent === 'account' ? e.label : `${e.label}：${maskForLLM(e.detail || '')}`)),
         }),
       });
       const checked = validCopy(out, verdict.action);

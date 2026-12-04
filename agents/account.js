@@ -3,7 +3,7 @@ import { CUSTOMERS, WARNING_ACCOUNTS, REPORTED_ACCOUNTS, EXCHANGE_ACCOUNTS } fro
 const fmt = (n) => `NT$${Number(n).toLocaleString('en-US')}`;
 
 // 帳號正規化：只留數字，避免加空格、少連字號、把銀行代碼分開填就繞過名單
-export const normAcct = (s) => String(s || '').replace(/\D/g, '');
+export const normAcct = (s) => String(s || '').normalize('NFKC').replace(/\D/g, ''); // NFKC：全形數字轉半形
 const inSet = (set, keys) => [...set].some((a) => keys.includes(normAcct(a)));
 const findIn = (obj, keys) => Object.entries(obj).find(([a]) => keys.includes(normAcct(a)))?.[1];
 
@@ -51,8 +51,13 @@ export async function accountAgent(input) {
   }
 
   // ATM 通路：假客服、解除分期等詐騙最常引導被害人到 ATM 操作；轉給非約定帳戶時加權
+  let atmRisky = false;
   if (input.channel === 'atm' && !known) {
     add(10, '在 ATM 轉給非約定帳戶', 'ATM 是詐團最常電話指示被害人操作的通路');
+    if (amount >= 10000) {
+      atmRisky = true;
+      findings.push({ label: 'ATM 非約定大額轉帳', detail: '不依賴答題，直接暫停並建議改到臨櫃或撥 165', severity: 'danger' });
+    }
   }
 
   const hour = Number.isFinite(input.hour) ? input.hour : new Date().getHours();
@@ -66,6 +71,7 @@ export async function accountAgent(input) {
     score,
     warningAccount,
     cryptoExchange: Boolean(exchange),
+    atmRisky,
     summary: score >= 60 ? '這筆交易與客戶習慣、收款帳戶風險嚴重不符' : score >= 30 ? '這筆交易與平常行為有落差' : '交易行為大致符合客戶習慣',
     findings,
     source: 'rules',

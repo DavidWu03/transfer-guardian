@@ -1,4 +1,5 @@
 import { appendFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -9,6 +10,17 @@ import { judgeAgent, fallbackJudge } from './judge.js';
 import { provider } from '../llm.js';
 
 const AUDIT = join(dirname(fileURLToPath(import.meta.url)), '..', 'logs', 'audit.jsonl');
+// 稽核紀錄大小上限 5MB：避免被大量請求灌爆磁碟（正式環境應改用集中式日誌與輪替）
+const AUDIT_MAX = 5 * 1024 * 1024;
+let auditBytes = 0;
+try { auditBytes = statSync(AUDIT).size; } catch { /* 尚未建立 */ }
+function appendAudit(obj) {
+  const line = JSON.stringify(obj) + '\n';
+  const size = Buffer.byteLength(line);
+  if (auditBytes + size > AUDIT_MAX) return Promise.resolve();
+  auditBytes += size;
+  return appendFile(AUDIT, line).catch(() => {});
+}
 
 async function timed(id, name, fn, input) {
   const t0 = Date.now();
@@ -44,7 +56,8 @@ export async function analyze(input, { audit = true } = {}) {
   const t1 = Date.now();
   let judge;
   try {
-    judge = { ...(await judgeAgent(input, content, url, account)), ms: Date.now() - t1 };
+    // 內容分析已經很慢（>8 秒）就跳過裁決的 LLM 說明，改用模板，避免兩次呼叫串起來拖太久
+    judge = { ...(await judgeAgent(input, content, url, account, { skipLLM: t1 - t0 > 8000 })), ms: Date.now() - t1 };
   } catch {
     judge = { ...fallbackJudge(content, url, account, input.channel === 'atm' ? 'atm' : 'app'), ms: Date.now() - t1 };
   }
@@ -70,7 +83,7 @@ export async function analyze(input, { audit = true } = {}) {
       review: (judge.review || []).map((r) => r.label),
       llm: result.llm,
     };
-    appendFile(AUDIT, JSON.stringify(entry) + '\n').catch(() => {});
+    appendAudit(entry);
   }
   return result;
 }
@@ -85,5 +98,5 @@ function remember(id, v) {
 export const getVerdict = (id) => (typeof id === 'string' ? VERDICTS.get(id) : undefined);
 
 export async function logUserDecision(entry) {
-  await appendFile(AUDIT, JSON.stringify({ ts: new Date().toISOString(), userDecision: entry }) + '\n').catch(() => {});
+  await appendAudit({ ts: new Date().toISOString(), userDecision: entry });
 }

@@ -160,7 +160,7 @@ main{display:grid;grid-template-columns:340px 340px minmax(380px,1fr);gap:20px;p
 <div class="modal" id="redact" hidden>
   <div class="modal-box">
     <h3>🔒 送出前的隱私檢查</h3>
-    <p class="note">截圖會送到 AI（AWS Bedrock，美國區域）分析，伺服器不會儲存截圖。請在圖上<b>拖曳滑鼠</b>，把與這筆轉帳無關的人的名字、頭像、電話塗黑。送出前會重新編碼圖片，一併去除拍攝位置等中繼資料。</p>
+    <p class="note"><span id="rwhere">截圖會送到 AI 分析</span>，伺服器不會儲存截圖。請在圖上<b>拖曳滑鼠</b>，把與這筆轉帳無關的人的名字、頭像、電話塗黑。送出前會重新編碼圖片，一併去除拍攝位置等中繼資料。</p>
     <div class="cwrap"><canvas id="rcanvas"></canvas></div>
     <label class="note"><input type="checkbox" id="rconsent"> 我確認這張截圖可以送出分析</label>
     <div class="mrow"><button class="btn" id="rundo">復原一筆</button><button class="btn" id="rcancel">取消</button><button class="btn pri" id="rok" disabled>完成並使用</button></div>
@@ -191,6 +191,8 @@ async function init() {
   }
   $('#llm').textContent = DATA.llm === 'none' ? 'LLM：未連線（純規則模式）' : `LLM：${DATA.llm}`;
   if (DATA.llm !== 'none') $('#fileNote').textContent = ' 已啟用多模態 LLM，可直接讀取截圖';
+  // 隱私說明依實際設定顯示送到哪裡處理（不寫死）
+  $('#rwhere').textContent = DATA.llmInfo ? `截圖會送到 ${DATA.llmInfo.provider}（${DATA.llmInfo.scope}）分析` : '目前未啟用 LLM，截圖不會送出到任何外部服務';
   $('#chips').innerHTML = DATA.scenarios.map((s) =>
     `<button class="chip" data-id="${s.id}">${esc(s.title)}<span class="b ${s.badge}">${s.badge === 'scam' ? '詐騙' : '正常'}</span></button>`).join(' ');
   $('#chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) load(b.dataset.id); });
@@ -259,7 +261,8 @@ function openRedact(src, onDone, onCancel) {
   const img = new Image();
   const rects = []; let drag = null;
   const draw = () => {
-    ctx.drawImage(img, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); // 透明 PNG 以白底呈現
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
     ctx.fillStyle = '#000';
     for (const r of drag ? [...rects, drag] : rects) ctx.fillRect(r.x, r.y, r.w, r.h);
   };
@@ -274,8 +277,21 @@ function openRedact(src, onDone, onCancel) {
   $('#rconsent').onchange = () => { $('#rok').disabled = !$('#rconsent').checked; };
   const close = () => { modal.hidden = true; };
   $('#rcancel').onclick = () => { close(); onCancel?.(); };
-  $('#rok').onclick = () => { close(); onDone(cv.toDataURL('image/jpeg', 0.9)); };
-  img.onload = () => { cv.width = img.naturalWidth; cv.height = img.naturalHeight; draw(); modal.hidden = false; };
+  let warned = false;
+  $('#rok').onclick = () => {
+    // 一筆都沒塗黑時再提醒一次（塗黑是使用者自己的操作，伺服器無法驗證）
+    if (!rects.length && !warned) { warned = true; toast('您還沒有塗黑任何區域。若截圖裡沒有無關人士的資料，再按一次「完成並使用」即可送出。'); return; }
+    const url = cv.toDataURL('image/jpeg', 0.9);
+    if (url.length < 100) { toast('圖片處理失敗，請換一張較小的截圖'); return; }
+    close(); onDone(url);
+  };
+  img.onerror = () => { toast('無法讀取這張圖片，請換一張截圖'); onCancel?.(); };
+  img.onload = () => {
+    // 長邊縮到 2000px 以內：避免超大圖輸出失敗，也符合模型的圖片大小限制
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    draw(); modal.hidden = false;
+  };
   img.src = src;
 }
 
@@ -297,7 +313,15 @@ function fillAgent(a) {
     `<li><span class="sv ${f.severity}"></span><span><b>${esc(f.label)}</b> ${esc(f.detail)}</span></li>`).join('');
 }
 
+// 外層保護：渲染中途出錯也一定會重設狀態，不會卡住
 async function run() {
+  if (analyzing) return;
+  try { await runInner(); }
+  catch (e) { toast('畫面發生錯誤：' + e.message); }
+  finally { analyzing = false; if (!document.querySelector('#bank .overlay')) $('#go').disabled = false; }
+}
+
+async function runInner() {
   if (analyzing) return; analyzing = true; $('#go').disabled = true;
   const input = {
     customerId: cur.customerId, hour: cur.hour, channel: cur.mode === 'atm' ? 'atm' : 'app',
@@ -321,7 +345,7 @@ async function run() {
   const j = r.judge;
   $('#jz').innerHTML = `<div class="judge" style="border-color:${COLOR[j.level]}">
     <div class="row"><span class="big" style="color:${COLOR[j.level]}">${j.score}</span><span class="pill" style="background:${COLOR[j.level]}">${LEVEL[j.level]}</span><b>${esc(j.actionLabel)}</b></div>
-    <div class="scale"><i style="left:0"></i></div><div class="scale-l"><span>0 放行</span><span>30 二次確認</span><span>60 冷靜期</span><span>80 暫停＋通知</span></div>
+    <div class="scale"><i style="left:0"></i></div><div class="scale-l"><span>0 放行</span><span>30 關懷提問</span><span>${j.channel === 'atm' ? '60 暫停改臨櫃' : '60 冷靜期'}</span><span>80 暫停＋通知</span></div>
     <ul class="ev">${(j.evidence || []).slice(0, 7).map((e) => `<li><span class="ag">${esc(e.agentName.replace(' Agent', ''))}</span><span><b>${esc(e.label)}</b> ${esc(e.detail)}</span></li>`).join('') || '<li>沒有發現風險證據。</li>'}</ul>
     <p class="meta">處置由確定性的門檻與決策函式決定；LLM 只提供語意訊號（只能提高風險）與白話說明。裁決 ${j.ms ?? '?'} ms ・ 總耗時 ${r.totalMs} ms ・ 已寫入稽核紀錄。</p></div>`;
   requestAnimationFrame(() => ($('.scale i').style.left = `calc(${j.score}% - 2px)`));

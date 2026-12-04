@@ -4,12 +4,13 @@
 //   3. none                                   —— 沒有金鑰時，各 agent 退回純規則（Demo 仍可完整運作）
 // LLM 只負責「語意判斷與白話說明」；是否放行／攔阻一律由確定性程式碼決定。
 
-const FORCE = (process.env.LLM_PROVIDER || '').toLowerCase();
 // 每次 LLM 呼叫的逾時；逾時就丟出錯誤，由各 agent 退回規則判斷，Demo 不會卡住
 const TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 15000;
 
 export function provider() {
+  const FORCE = (process.env.LLM_PROVIDER || '').toLowerCase();
   if (FORCE === 'none') return null;
+  if (FORCE === 'mock') return 'mock'; // 測試用：回傳 MOCK_LLM_RESPONSE，並記錄送出的 prompt
   if (FORCE === 'bedrock' || (!FORCE && process.env.BEDROCK_MODEL_ID)) return 'bedrock';
   if (FORCE === 'anthropic' || (!FORCE && process.env.ANTHROPIC_API_KEY)) return 'anthropic';
   return null;
@@ -80,6 +81,10 @@ async function viaBedrock({ system, user, image }) {
 export async function llmJSON({ system, user, imageDataUrl }) {
   const p = provider();
   if (!p) return null;
+  if (p === 'mock') {
+    (globalThis.__llmCalls ||= []).push({ system, user, hasImage: Boolean(imageDataUrl) });
+    return JSON.parse(process.env.MOCK_LLM_RESPONSE || '{}');
+  }
   const image = splitDataUrl(imageDataUrl);
   const text = p === 'bedrock'
     ? await viaBedrock({ system, user, image })

@@ -125,7 +125,7 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
             <div class="agent"><span class="ic">🏦</span><div><b>帳戶與交易 Agent</b><span>警示帳戶、首次收款、金額偏離、交易所買幣、聯防回報</span></div></div>
           </div>
           <div class="arrow">→</div>
-          <div class="box judge">裁決 Agent<small>確定性門檻決定處置<br>意見分歧→人工覆核</small></div>
+          <div class="box judge">裁決 Agent<small>確定性門檻決定處置<br>分歧→標示人工覆核</small></div>
         </div>
         <div class="levels">
           <div class="lv" style="background:var(--low)">0–29 放行<small>正常轉帳無感通過</small></div>
@@ -151,7 +151,7 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
           <tr><td>改寫話術的詐騙<br>被強力介入</td><td>3 / 8</td><td class="up">7 / 8</td></tr>
           <tr><td>小額詐騙被介入</td><td>1 / 6</td><td class="up">5 / 6</td></tr>
           <tr><td>正常案例被強力介入</td><td>0 / 34</td><td class="up">0 / 34</td></tr>
-          <tr><td>「只有截圖」情境</td><td>42 分<br><small>讀不到圖</small></td><td class="up">75 分<br><small style="font-weight:500">冷靜期</small></td></tr>
+          <tr><td>「只有截圖」情境</td><td>42 分<br><small>讀不到圖</small></td><td class="up">87 分<br><small style="font-weight:500">暫停＋通知</small></td></tr>
         </table>
         <p class="note">團隊自建的合成案例、單次執行、樣本小，<b>不代表真實世界準確率</b>。代價：正常但首次收款、金額偏大的轉帳會被要求回答關懷提問（6/6）。LLM：AWS Bedrock Claude Sonnet 5.5。</p>
       </div>
@@ -159,9 +159,9 @@ footer .gh{font-size:15px;font-weight:700;color:var(--brand);word-break:break-al
         <ul class="trust">
           <li>處置由確定性門檻決定；<b>LLM 只能提高風險</b></li>
           <li>每個結論附證據，引用須能在原文找到</li>
-          <li>規則與 AI 分歧或 agent 失敗 → 人工覆核</li>
+          <li>規則與 AI 分歧或 agent 失敗 → 標示人工覆核</li>
           <li>165 前五名類型都有對應規則（多為部分涵蓋）</li>
-          <li>送 LLM 前遮罩帳號電話；逾時退回規則</li>
+          <li>LLM 不收姓名帳號；截圖可先塗黑</li>
         </ul>
       </div>
     </section>

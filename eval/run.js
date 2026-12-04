@@ -81,7 +81,20 @@ for (const s of SCENARIOS) {
   demo.push(`| ${s.title} | ${s.badge} | ${r.judge.score} | ${r.judge.action} |`);
 }
 
+// 記錄產生條件：模型、程式版本、時間，讓結果可以被追溯
+const { execSync } = await import('node:child_process');
+let commit = 'unknown';
+try {
+  commit = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim();
+  if (execSync('git status --porcelain', { cwd: ROOT }).toString().trim()) commit += '（含未提交的修改）';
+} catch { /* 非 git 環境 */ }
+const model = useLlm ? (process.env.BEDROCK_MODEL_ID || process.env.ANTHROPIC_MODEL || '（未設定）') : '（不使用 LLM）';
+
 const md = `# 合成評估結果（${useLlm ? 'LLM + 規則' : '純規則'}）
+
+- 產生時間：${new Date().toISOString()}
+- 程式版本：${commit}
+- 模型：${model}
 
 > 三組資料集都是我們自己撰寫的合成案例，**不代表真實世界的準確率**；LLM 結果為單次執行，重跑會有些微差異。
 > - 基本集：詐騙文字與規則關鍵字出自同一份認知，全數正確「在預期內」，只能證明流程接通；且詐騙多為陌生大額、正常多為熟人小額，帳戶訊號單獨就能分開。

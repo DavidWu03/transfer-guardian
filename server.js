@@ -34,7 +34,13 @@ function readBody(req, limit = 8 * 1024 * 1024) {
   });
 }
 
-// POST 防護：只收 JSON（其他網站無法用簡單表單跨站送出），且 Origin 必須是本站
+// Host 白名單：擋 DNS rebinding（偽造 Host 與 Origin 讓兩者相同）。雲端預覽請用 ALLOWED_HOSTS 加上自己的網域
+const ALLOWED_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', ...String(process.env.ALLOWED_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+const hostOk = (req) => ALLOWED_HOSTS.has(String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase());
+const isLoopback = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+
+// POST 防護：只收 JSON（其他網站無法用簡單表單跨站送出），且 Origin 必須是本站。
+// 沒有 Origin 的請求（curl 等非瀏覽器）不會有跨站請求偽造的問題，所以放行，但仍受 Host 白名單與限流限制
 function postGuard(req) {
   if (!String(req.headers['content-type'] || '').includes('application/json')) return '只接受 application/json';
   const origin = req.headers.origin;
@@ -44,13 +50,16 @@ function postGuard(req) {
   return null;
 }
 
-// /api/analyze 會呼叫付費 LLM：簡單限流，每分鐘最多 30 次
-const hits = [];
-function rateLimited() {
+// 依來源 IP 限流：分析（會呼叫付費 LLM）每分鐘 30 次，其他 POST 每分鐘 120 次；一個人打滿不會影響其他人
+const buckets = new Map();
+function rateLimited(req, kind, max) {
+  const key = `${kind}:${req.socket.remoteAddress}`;
   const now = Date.now();
-  while (hits.length && now - hits[0] > 60_000) hits.shift();
-  if (hits.length >= 30) return true;
-  hits.push(now);
+  const list = (buckets.get(key) || []).filter((t) => now - t < 60_000);
+  if (list.length >= max) { buckets.set(key, list); return true; }
+  list.push(now);
+  buckets.set(key, list);
+  if (buckets.size > 5000) buckets.clear();
   return false;
 }
 
@@ -60,14 +69,22 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/api/scenarios') {
-      return send(res, 200, { scenarios: SCENARIOS, customers: CUSTOMERS, llm: provider() || 'none' });
+      // 讓前端的隱私說明顯示「實際」使用的服務與處理範圍，而不是寫死
+      const p = provider();
+      const profile = String(process.env.BEDROCK_MODEL_ID || '').split('.')[0];
+      const llmInfo = p === 'bedrock'
+        ? { provider: 'AWS Bedrock', scope: { us: '美國區域', eu: '歐洲區域', apac: '亞太區域', global: '全球任一 AWS 商業區域' }[profile] || '單一區域' }
+        : p === 'anthropic' ? { provider: 'Anthropic API', scope: 'Anthropic 的伺服器' } : null;
+      return send(res, 200, { scenarios: SCENARIOS, customers: CUSTOMERS, llm: p || 'none', llmInfo });
     }
+    if (url.pathname.startsWith('/api/') && !hostOk(req)) return send(res, 403, { error: 'Host 不被允許' });
     if (req.method === 'POST') {
       const bad = postGuard(req);
       if (bad) return send(res, 403, { error: bad });
+      if (url.pathname !== '/api/analyze' && rateLimited(req, 'post', 120)) return send(res, 429, { error: '請求太頻繁，請稍後再試' });
     }
     if (req.method === 'POST' && url.pathname === '/api/analyze') {
-      if (rateLimited()) return send(res, 429, { error: '請求太頻繁，請稍後再試' });
+      if (rateLimited(req, 'analyze', 30)) return send(res, 429, { error: '請求太頻繁，請稍後再試' });
       const input = JSON.parse(await readBody(req));
       return send(res, 200, await analyze(input));
     }
@@ -106,6 +123,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, account: prev.payeeAccount, total: REPORTED_ACCOUNTS.size });
     }
     if (req.method === 'POST' && url.pathname === '/api/reset') {
+      // 清空聯防名單只允許本機（示範用），或明確設定 DEMO_RESET=1
+      if (!isLoopback(req) && process.env.DEMO_RESET !== '1') return send(res, 403, { error: '只允許在本機重置示範資料' });
       REPORTED_ACCOUNTS.clear();
       return send(res, 200, { ok: true });
     }

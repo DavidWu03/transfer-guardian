@@ -1,5 +1,5 @@
 import {
-  OFFICIAL_DOMAINS, BRAND_KEYWORDS, SHORTENERS, RISKY_TLDS, BLACKLIST_DOMAINS, DOMAIN_AGE_DAYS,
+  OFFICIAL_DOMAINS, BRAND_KEYWORDS, BRAND_LONG, SHORTENERS, RISKY_TLDS, BLACKLIST_DOMAINS, DOMAIN_AGE_DAYS,
 } from '../data/mock.js';
 
 // 網址字元限定 ASCII：中文訊息常把網址和中文黏在一起（「請點https://x.top完成認證」），遇到第一個非 ASCII 字元就截斷
@@ -61,7 +61,7 @@ export function analyzeUrl(raw) {
 
   // 品牌比對用「完整標籤」而非子字串：hncb-secure.top 會命中 hncb，airline.com 不會命中 line
   const tokens = host.split(/[.-]/);
-  const brand = BRAND_KEYWORDS.find((b) => tokens.includes(b));
+  const brand = BRAND_LONG.find((b) => tokens.some((t) => t.includes(b))) || BRAND_KEYWORDS.find((b) => tokens.includes(b));
   if (brand) {
     add(70, '疑似冒用品牌網域', `網址含「${brand}」，但註冊網域是 ${reg}，不是官方網域`, 'danger');
   } else {
